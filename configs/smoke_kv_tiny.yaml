@@ -1,0 +1,13 @@
+# Plumbing test for the KV cache lab (random-weights model; numbers are meaningless).
+name: smoke_kv_tiny
+experiment: kv_cache
+model:
+  name: hf-internal-testing/tiny-random-gpt2
+kv_cache:
+  context_lengths: [16, 64, 128]
+  decode_tokens: 4
+  warmup: 1
+  repeats: 2
+  nocache_prompt_tokens: 8
+  nocache_new_tokens: 30
+  nocache_repeats: 2

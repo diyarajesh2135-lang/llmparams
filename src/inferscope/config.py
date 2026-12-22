@@ -28,6 +28,9 @@ class ModelCfg:
     name: str  # HuggingFace repo id or local path
     dtype: str = "auto"  # auto = float16 on GPU, float32 on CPU
     device: str = "auto"  # auto | cpu | cuda
+    # Weight quantization with bitsandbytes (needs a CUDA GPU): none | int8 | nf4.
+    # (A GPTQ/AWQ checkpoint is selected by its repo name with quant: none.)
+    quant: str = "none"
 
 
 @dataclass
@@ -75,13 +78,27 @@ class SamplingExpCfg:
 
 
 @dataclass
+class KvCacheCfg:
+    """Module 3 experiment: KV cache memory vs context length, and cache on vs off."""
+
+    context_lengths: list[int] = field(default_factory=lambda: [512, 1024, 2048, 4096])
+    decode_tokens: int = 16  # tokens generated at each context length (1 prefill + steps)
+    warmup: int = 1
+    repeats: int = 3
+    nocache_prompt_tokens: int = 32
+    nocache_new_tokens: int = 128
+    nocache_repeats: int = 3
+
+
+@dataclass
 class RunCfg:
     name: str
     model: ModelCfg
     bench: BenchCfg = field(default_factory=BenchCfg)
     eval: EvalCfg = field(default_factory=EvalCfg)
-    experiment: str = "baseline"  # baseline | sampling
+    experiment: str = "baseline"  # baseline | sampling | kv_cache
     sampling: Optional[SamplingExpCfg] = None
+    kv_cache: Optional[KvCacheCfg] = None
 
 
 def _build(cls: type, data: dict[str, Any], where: str):
@@ -100,7 +117,7 @@ def _build(cls: type, data: dict[str, Any], where: str):
 def config_from_dict(d: dict[str, Any]) -> RunCfg:
     if not isinstance(d, dict):
         raise ConfigError("Config root must be a mapping")
-    allowed = {"name", "model", "bench", "eval", "experiment", "sampling"}
+    allowed = {"name", "model", "bench", "eval", "experiment", "sampling", "kv_cache"}
     unknown = set(d) - allowed
     if unknown:
         raise ConfigError(
@@ -117,6 +134,7 @@ def config_from_dict(d: dict[str, Any]) -> RunCfg:
         eval=_build(EvalCfg, d.get("eval", {}), "eval"),
         experiment=str(d.get("experiment", "baseline")),
         sampling=_build_sampling(d["sampling"]) if "sampling" in d else None,
+        kv_cache=_build(KvCacheCfg, d["kv_cache"], "kv_cache") if "kv_cache" in d else None,
     )
     _validate(cfg)
     return cfg
@@ -152,12 +170,26 @@ def _validate(cfg: RunCfg) -> None:
         raise ConfigError(f"model.dtype must be one of {sorted(VALID_DTYPES)}")
     if cfg.model.device not in {"auto", "cpu", "cuda"}:
         raise ConfigError("model.device must be auto, cpu or cuda")
+    if cfg.model.quant not in {"none", "int8", "nf4"}:
+        raise ConfigError("model.quant must be none, int8 or nf4")
+    if cfg.model.quant != "none" and cfg.model.device == "cpu":
+        raise ConfigError("bitsandbytes quantization (int8/nf4) needs a CUDA GPU, not cpu")
     if cfg.bench.repeats < 1 or cfg.bench.warmup < 0:
         raise ConfigError("bench.repeats must be >= 1 and bench.warmup >= 0")
     if cfg.bench.max_new_tokens < 1 or cfg.eval.max_new_tokens < 1:
         raise ConfigError("max_new_tokens must be >= 1")
-    if cfg.experiment not in {"baseline", "sampling"}:
-        raise ConfigError("experiment must be 'baseline' or 'sampling'")
+    if cfg.experiment not in {"baseline", "sampling", "kv_cache"}:
+        raise ConfigError("experiment must be 'baseline', 'sampling' or 'kv_cache'")
+    if cfg.experiment == "kv_cache":
+        kv = cfg.kv_cache
+        if kv is None:
+            raise ConfigError("experiment 'kv_cache' needs a 'kv_cache' section")
+        if not kv.context_lengths or any(n < 1 for n in kv.context_lengths):
+            raise ConfigError("kv_cache.context_lengths must be positive integers")
+        if kv.decode_tokens < 2 or kv.repeats < 1 or kv.nocache_repeats < 1 or kv.warmup < 0:
+            raise ConfigError("kv_cache: decode_tokens >= 2, repeats >= 1, warmup >= 0")
+        if kv.nocache_new_tokens < 10 or kv.nocache_prompt_tokens < 1:
+            raise ConfigError("kv_cache: nocache_new_tokens >= 10 and nocache_prompt_tokens >= 1")
     if cfg.experiment == "sampling":
         if cfg.sampling is None or not cfg.sampling.settings:
             raise ConfigError("experiment 'sampling' needs a 'sampling' section with settings")

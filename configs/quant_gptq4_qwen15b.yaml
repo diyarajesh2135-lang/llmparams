@@ -1,0 +1,18 @@
+# OPTIONAL / UNTESTED: pre-quantized GPTQ 4-bit checkpoint (official Qwen repo).
+# transformers reads the checkpoint's own quantization config, so quant stays "none".
+# It needs extra packages (see notebooks/02_colab_quantization.ipynb) whose compatibility
+# with this repo's pinned transformers has NOT been verified.
+name: quant_gptq4_qwen2.5-1.5b-instruct
+model:
+  name: Qwen/Qwen2.5-1.5B-Instruct-GPTQ-Int4
+  dtype: float16
+  device: cuda
+  quant: none
+bench:
+  max_new_tokens: 64
+  warmup: 2
+  repeats: 5
+eval:
+  use_chat_template: true
+  max_new_tokens: 96
+  perplexity_max_tokens: 256

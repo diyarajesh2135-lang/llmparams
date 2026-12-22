@@ -18,6 +18,11 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+# charts (analysis/charts.py)
+viz = ["plotly==7.2.0"]
+# bitsandbytes INT8/NF4 quantization: CUDA GPU only (Colab/Kaggle). Pinned to the latest
+# release at the time of writing; NOT yet verified against Colab's torch build.
+gpu = ["bitsandbytes==0.51.0"]
 dev = [
     "pytest==8.3.5",
     "ruff==0.11.2",

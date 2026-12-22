@@ -6,6 +6,9 @@ import dataclasses
 import time
 from pathlib import Path
 
+from transformers import AutoConfig
+
+from inferscope.analysis.formulas import bytes_per_param, count_params_meta, weight_bytes_formula
 from inferscope.config import RunCfg
 from inferscope.env import collect_env, utc_timestamp
 from inferscope.evaluate import run_eval
@@ -14,6 +17,7 @@ from inferscope.loaders import load_model, param_bytes
 from inferscope.metrics.memory import track_peak_memory
 from inferscope.metrics.quality import perplexity
 from inferscope.metrics.timing import benchmark
+from inferscope.modules.kv_cache import run_kv_cache_experiment
 from inferscope.modules.sampling_experiment import run_sampling_experiment
 
 
@@ -52,10 +56,29 @@ def run_experiment(cfg: RunCfg) -> dict:
     model, tokenizer, device = load_model(cfg.model)
     load_s = time.perf_counter() - t
 
-    metrics: dict = {"load_time_s": load_s, "weights_bytes": param_bytes(model)}
+    # Fresh config from the Hub/cache (not model.config, which carries quantization state).
+    hf_config = AutoConfig.from_pretrained(cfg.model.name)
+    dtype_name = str(model.dtype).replace("torch.", "")
+    n_params = count_params_meta(hf_config)
+    metrics: dict = {
+        "load_time_s": load_s,
+        "weights_bytes": param_bytes(model),  # sum(numel x element_size) of loaded weights
+        "memory_footprint_bytes": model.get_memory_footprint(),  # HF's own count (+buffers)
+        "dtype": dtype_name,
+        "quant": cfg.model.quant,
+        "n_params": n_params,  # logical parameter count, independent of quantization
+        # parameters x bytes-per-parameter; compare with weights_bytes to see the gap
+        "weights_bytes_formula": weight_bytes_formula(
+            n_params, bytes_per_param(dtype_name, cfg.model.quant)
+        ),
+    }
     if cfg.experiment == "sampling":
         metrics["sampling"] = run_sampling_experiment(
             model, tokenizer, device, cfg.sampling, cfg.eval
+        )
+    elif cfg.experiment == "kv_cache":
+        metrics["kv_cache"] = run_kv_cache_experiment(
+            model, tokenizer, device, hf_config, cfg.kv_cache
         )
     else:
         metrics.update(_baseline_metrics(cfg, model, tokenizer, device))

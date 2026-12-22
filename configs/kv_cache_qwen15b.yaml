@@ -1,0 +1,15 @@
+# Module 3: KV cache lab (Colab T4). Qwen2.5-1.5B uses grouped-query attention (2 KV heads).
+name: kv_cache_qwen2.5-1.5b-instruct
+experiment: kv_cache
+model:
+  name: Qwen/Qwen2.5-1.5B-Instruct
+  dtype: float16
+  device: auto
+kv_cache:
+  context_lengths: [512, 1024, 2048, 4096]
+  decode_tokens: 16
+  warmup: 1
+  repeats: 3
+  nocache_prompt_tokens: 32
+  nocache_new_tokens: 128
+  nocache_repeats: 3

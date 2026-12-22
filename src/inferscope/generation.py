@@ -10,6 +10,7 @@ Benchmarks of *library* speed (Phases 4-5) still use generate()/vLLM, as the spe
 
 from __future__ import annotations
 
+import inspect
 import time
 from typing import Callable
 
@@ -38,6 +39,18 @@ def _pick(last_logits: torch.Tensor, choose, generated: list[int]) -> int:
     return int(choose(last_logits[0], generated))
 
 
+def _forward_kwargs(model) -> dict:
+    """Ask the model for logits of the LAST position only, if it supports that.
+
+    A normal forward pass returns logits for every prompt position: (seq, vocab). For a
+    4k-token prompt and a 150k vocabulary that is over 1 GB of fp16 we never use. Newer
+    transformers models accept `logits_to_keep=1` (generate() does the same).
+    """
+    if "logits_to_keep" in inspect.signature(model.forward).parameters:
+        return {"logits_to_keep": 1}
+    return {}
+
+
 @torch.inference_mode()  # no autograd bookkeeping: less memory, a bit faster
 def decode_ids(
     model,
@@ -46,30 +59,44 @@ def decode_ids(
     eos_id: int | None = None,
     clock: Callable[[], float] = time.perf_counter,
     choose: Callable[[torch.Tensor, list[int]], int] | None = None,
+    use_cache: bool = True,
+    cache: DynamicCache | None = None,
 ) -> tuple[list[int], GenTiming]:
-    """Decode with the KV cache. Returns (new token ids, timing).
+    """Decode token by token. Returns (new token ids, timing).
 
     `choose(logits, generated_so_far) -> token_id` picks each token; it is where a
     `Sampler` plugs in. With `choose=None` we take the argmax, i.e. greedy decoding.
 
-    Two phases:
+    With the KV cache (default) there are two phases:
     1. Prefill: one forward pass over the whole prompt. It builds the KV cache and gives
        the logits for the first new token. Its duration is the TTFT.
     2. Decode: feed ONLY the newest token plus the cache. Each step is cheap because past
        keys/values are reused instead of recomputed.
 
+    With `use_cache=False` every step re-feeds the ENTIRE sequence (prompt + everything
+    generated so far) and recomputes all keys/values: step cost grows with length. This
+    exists to measure what the cache saves (KV cache lab); results are not meant to be
+    used for anything else.
+
+    `cache` lets the caller pass in (and afterwards inspect) the DynamicCache.
     If `eos_id` is None we always produce `max_new_tokens` (fair timing: every run does
     the same amount of work). If given, we stop at the first EOS (used for quality evals).
     """
     device = input_ids.device.type
+    extra = _forward_kwargs(model)
+    # We create the cache object ourselves and the model fills it in place. (Letting some
+    # models return a legacy tuple cache is deprecated in transformers 4.55.)
+    past = (cache if cache is not None else DynamicCache()) if use_cache else None
+    new_ids: list[int] = []
+
+    def forward(ids: torch.Tensor):
+        if use_cache:
+            return model(input_ids=ids, past_key_values=past, use_cache=True, **extra)
+        return model(input_ids=ids, use_cache=False, **extra)
 
     sync(device)
     t0 = clock()
-    # We create the cache object ourselves and the model fills it in place. (Letting some
-    # models return a legacy tuple cache is deprecated in transformers 4.55.)
-    past = DynamicCache()
-    out = model(input_ids=input_ids, past_key_values=past, use_cache=True)
-    new_ids: list[int] = []
+    out = forward(input_ids)
     token = _pick(out.logits[:, -1, :], choose, new_ids)  # .item() also forces a sync
     sync(device)
     ttft = clock() - t0
@@ -78,10 +105,14 @@ def decode_ids(
     step_times: list[float] = []
 
     while len(new_ids) < max_new_tokens and token != eos_id:
-        step_in = torch.tensor([[token]], device=input_ids.device)
+        if use_cache:
+            step_in = torch.tensor([[token]], device=input_ids.device)
+        else:
+            gen = torch.tensor([new_ids], device=input_ids.device)
+            step_in = torch.cat([input_ids, gen], dim=1)
         sync(device)
         t = clock()
-        out = model(input_ids=step_in, past_key_values=past, use_cache=True)
+        out = forward(step_in)
         token = _pick(out.logits[:, -1, :], choose, new_ids)
         sync(device)
         step_times.append(clock() - t)

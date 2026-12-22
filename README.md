@@ -3,7 +3,7 @@
 A lab for measuring how decoding settings and inference optimisations change an LLM's
 speed, memory and output quality.
 
-> **Status: Phase 2 (sampling explorer) done; Phase 3 next.** No benchmark results are published yet. Every number
+> **Status: Phase 3 (quantization + KV cache) code complete; GPU runs pending.** No benchmark results are published yet. Every number
 > that appears in this README will come from a real run saved in `results/`.
 
 ## Quick start (CPU, tiny model)
@@ -11,7 +11,7 @@ speed, memory and output quality.
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
-pip install -e ".[dev]"
+pip install -e ".[dev,viz]"
 pytest
 python -m inferscope run --config configs/smoke_tiny.yaml
 ```
@@ -43,3 +43,18 @@ python -m inferscope run --config configs/sampling_qwen15b.yaml
 ```
 
 No sampling results are published here yet: the table must come from a real GPU run.
+
+## Quantization and KV cache (Modules 2 and 3)
+
+INT8 and NF4 loading (bitsandbytes) needs a CUDA GPU, so those runs happen on Colab; the KV cache
+lab also runs on CPU for checking correctness. See `notebooks/02_colab_quantization_kv.ipynb`.
+
+```powershell
+python -m inferscope run --config configs/quant_fp16_qwen15b.yaml   # also int8, nf4
+python -m inferscope plot quantization --results <fp16.json> <int8.json> <nf4.json> --out charts
+python -m inferscope run --config configs/kv_cache_qwen15b.yaml
+python -m inferscope plot kv-cache --results <kv.json> --out charts
+```
+
+Not done: GGUF/llama.cpp. A GPTQ checkpoint config exists but is untested. No quantization or
+KV-cache results are published yet: charts and numbers will be added only from real GPU runs.

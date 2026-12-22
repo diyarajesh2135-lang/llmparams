@@ -3,6 +3,8 @@
     python -m inferscope run   --config configs/smoke_tiny.yaml
     python -m inferscope trace --model Qwen/Qwen2.5-0.5B-Instruct --prompt "..." --top-p 0.9
     python -m inferscope report --result results/<file>.json
+    python -m inferscope plot quantization --results a.json b.json c.json --out charts
+    python -m inferscope plot kv-cache --results results/<kv run>.json --out charts
 """
 
 from __future__ import annotations
@@ -27,6 +29,11 @@ def print_summary(row: dict) -> None:
         from inferscope.modules.sampling_experiment import render_table
 
         print(render_table(m["sampling"]))
+        return
+    if "kv_cache" in m:
+        from inferscope.modules.kv_cache import render_summary
+
+        print(render_summary(m["kv_cache"]))
         return
     print(f"TTFT (median):        {_fmt(m['ttft_s'])} s")
     print(f"TPOT (median):        {_fmt(m['tpot_s'])} s")
@@ -58,6 +65,39 @@ def cmd_report(args) -> int:
     with open(args.result, encoding="utf-8") as f:
         row = json.load(f)
     print_summary(row)
+    return 0
+
+
+def _load_rows(paths: list[str]) -> list[dict]:
+    rows = []
+    for p in paths:
+        with open(p, encoding="utf-8") as f:
+            rows.append(json.load(f))
+    return rows
+
+
+def cmd_plot(args) -> int:
+    from inferscope.analysis import charts
+
+    out = args.out
+    if args.kind == "quantization":
+        from inferscope.modules.quantization import collect_points, render_table
+
+        result = collect_points(_load_rows(args.results))
+        print(render_table(result))
+        for metric in ("perplexity", "factual_accuracy"):
+            fig = charts.quality_vs_memory_fig(result, metric)
+            for path in charts.save_figure(fig, f"{out}/quality_vs_memory_{metric}"):
+                print(f"Wrote {path}")
+    else:  # kv-cache
+        (row,) = _load_rows(args.results)
+        kv = row["metrics"]["kv_cache"]
+        for name, fig in (
+            ("kv_memory_vs_context", charts.kv_memory_fig(kv)),
+            ("decode_latency_cache_on_off", charts.cache_latency_fig(kv["cache_on_off"])),
+        ):
+            for path in charts.save_figure(fig, f"{out}/{name}"):
+                print(f"Wrote {path}")
     return 0
 
 
@@ -98,6 +138,12 @@ def build_parser() -> argparse.ArgumentParser:
     rep = sub.add_parser("report", help="print the summary/table of a saved result row")
     rep.add_argument("--result", required=True, help="path to a results/*.json file")
     rep.set_defaults(func=cmd_report)
+
+    pl = sub.add_parser("plot", help="make charts from saved result rows")
+    pl.add_argument("kind", choices=["quantization", "kv-cache"])
+    pl.add_argument("--results", nargs="+", required=True, help="result JSON file(s)")
+    pl.add_argument("--out", default="charts", help="output folder")
+    pl.set_defaults(func=cmd_plot)
 
     tr = sub.add_parser("trace", help="token probability viewer for one prompt")
     tr.add_argument("--model", required=True)

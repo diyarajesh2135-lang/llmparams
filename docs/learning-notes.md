@@ -183,3 +183,98 @@ python -m inferscope report --result results/<file>.json          # reprint the 
    shared `normalize()` was silently deleting the words "a/an/the" from diversity statistics,
    which is why diversity has its own tokenizer.
 
+
+---
+
+## Phase 3: Quantization + KV cache
+
+### Concepts
+
+**Quantization** stores weights with fewer bits. FP16 uses 16 bits per weight; INT8 8; NF4 4.
+You trade a little accuracy for a lot of memory. The memory formula is
+`parameters x bytes per parameter` (1.5B x 2 bytes ~= 3 GB in FP16; NF4 is 0.5 byte).
+
+**Why the measured number is bigger than the formula** (this gap is the thing to explain):
+the formula counts weights only. Real use also holds the KV cache, activations, logits, the CUDA
+context and allocator slack. Quantization libraries typically quantize only `nn.Linear` layers, so
+embeddings, norms and the output layer (`lm_head`, or tied embedding weights; checked in
+transformers' `get_keys_to_not_convert`) stay in 16-bit; and 4-bit blocks carry
+scaling constants. The results row stores `weights_bytes_formula` next to the measured
+`weights_bytes` and the peak, so each gap is visible per run.
+
+**INT8 (LLM.int8)** stores weights as 8-bit integers but keeps the few "outlier" feature
+columns in FP16; that mixed-precision trick preserves quality, and also costs speed.
+**NF4 (QLoRA)** has 16 levels placed at quantiles of a normal distribution. Trained weights are
+roughly normal and clustered near zero, so NF4 spends its levels where the weights are. Weights are
+dequantized to FP16 on the fly for each matmul (so compute is FP16, only storage is 4-bit).
+
+**KV cache** stores each layer's keys and values for every past token so a decode step does not
+recompute them. Size = `2 x layers x KV heads x head_dim x sequence length x bytes per element`
+(x batch). It grows with every token and every concurrent user, which at long context or high
+concurrency can rival the weights. **GQA** (grouped-query attention) shares each K/V head across
+several query heads: Qwen2.5-1.5B has 12 attention heads but only 2 KV heads, so the cache is 6x
+smaller than with one KV head per attention head.
+
+**Without the cache** each step re-feeds the whole sequence, so step cost grows with length
+and total cost is quadratic. With the cache a step only processes the newest token (attention still
+reads the cache, so it grows mildly).
+
+**The knee**: after rescaling both axes, draw a chord between the cheapest and the most expensive
+config; the knee is the config furthest below that line, i.e. the biggest saving for the least
+quality loss. If nothing is below the chord there is no knee and the report says so.
+
+### How the code implements it
+
+| Idea | Where |
+|---|---|
+| INT8/NF4 loading (CUDA only, fails fast otherwise) | `loaders/hf.py` (`bnb_kwargs`, `load_model`) |
+| Weight / KV memory formulas, GQA shapes | `analysis/formulas.py` |
+| Real KV cache size from the cache tensors | `metrics/memory.py` (`kv_cache_bytes`) |
+| Decode loop with `use_cache=False`, caller-supplied cache, last-position logits | `generation.py` |
+| Context scaling + cache on/off experiment | `modules/kv_cache.py` |
+| Quantization comparison, findings sentences | `modules/quantization.py` |
+| Knee finder | `analysis/knee.py` |
+| Plotly charts (HTML, PNG if kaleido works) | `analysis/charts.py` |
+
+Verified locally on CPU: measured cache bytes equal the formula exactly (unit test on a tiny model
+and a sanity run on Qwen2.5-0.5B, a GQA model); no-cache decoding produces the same tokens as cached.
+NOT verified locally (needs a CUDA GPU): bitsandbytes loading, peak GPU memory, all GPU timings.
+
+### Commands (GPU)
+
+```powershell
+python -m inferscope run --config configs/quant_fp16_qwen15b.yaml
+python -m inferscope run --config configs/quant_int8_qwen15b.yaml
+python -m inferscope run --config configs/quant_nf4_qwen15b.yaml
+python -m inferscope plot quantization --results <fp16.json> <int8.json> <nf4.json> --out charts
+python -m inferscope run --config configs/kv_cache_qwen15b.yaml
+python -m inferscope plot kv-cache --results <kv.json> --out charts
+```
+
+### Interview questions
+
+1. **Why does 4-bit quantization lose relatively little quality?**
+   Trained weights cluster near zero in a roughly normal shape. NF4 places its 16 levels at
+   quantiles of a normal distribution, so most levels sit where most weights are, and weights are
+   quantized per small block with their own scale. Compute still happens in FP16 after dequantizing.
+   (Whether the loss is "little" for our model is exactly what the quality-vs-memory chart measures.)
+
+2. **Quantization saves memory; does it make inference faster?**
+   Not automatically. Decode is memory-bandwidth bound, so smaller weights can help, but
+   bitsandbytes dequantizes on the fly (and INT8 handles outliers separately), which adds compute.
+   Speed has to be measured; I record tokens/sec for every config.
+
+3. **Derive the KV cache size and explain GQA.**
+   Two tensors (K and V) per layer, each with `kv_heads x head_dim` values per token:
+   `2 x layers x kv_heads x head_dim x seq x bytes`. GQA lowers `kv_heads` below the number of query
+   heads, so the cache shrinks by their ratio (6x for Qwen2.5-1.5B) with small quality impact.
+
+4. **Why does generation without a KV cache get slower as the text grows?**
+   Each step recomputes keys and values for every previous token, so a step costs O(length) in
+   projections (and attention), making total cost quadratic. With the cache a step does O(1)
+   projection work for the new token plus attention over stored keys.
+
+5. **Your memory formula says 3 GB but nvidia-smi says more. Why?**
+   The formula counts weights only. Add the KV cache (grows with context and batch), activations
+   and logits, CUDA context, allocator caching/fragmentation, and layers that are not quantized.
+   I store formula, measured weights and measured peak side by side to show each gap.

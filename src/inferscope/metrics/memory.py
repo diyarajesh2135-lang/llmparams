@@ -7,6 +7,16 @@ from contextlib import contextmanager
 import torch
 
 
+def kv_cache_bytes(cache) -> int:
+    """Bytes actually held by a DynamicCache: sum of every layer's key and value tensors."""
+    total = 0
+    for layer in cache.layers:
+        for t in (getattr(layer, "keys", None), getattr(layer, "values", None)):
+            if t is not None and t.numel():
+                total += t.numel() * t.element_size()
+    return total
+
+
 class PeakMemory:
     """Holds the result of a `track_peak_memory()` block."""
 

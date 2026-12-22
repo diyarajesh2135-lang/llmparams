@@ -1,0 +1,17 @@
+# Module 2: one of three runs that are compared with
+#   python -m inferscope plot quantization --results <fp16 row> <int8 row> <nf4 row>
+# Run on a CUDA GPU (Colab T4). Everything except model.quant is identical across the three.
+name: quant_nf4_qwen2.5-1.5b-instruct
+model:
+  name: Qwen/Qwen2.5-1.5B-Instruct
+  dtype: float16   # T4 has no BF16; compute is FP16 in all three runs
+  device: cuda
+  quant: nf4
+bench:
+  max_new_tokens: 64
+  warmup: 2
+  repeats: 5
+eval:
+  use_chat_template: true
+  max_new_tokens: 96
+  perplexity_max_tokens: 256
