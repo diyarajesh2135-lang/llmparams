@@ -20,6 +20,15 @@ def test_write_result_roundtrip_and_no_tmp_left(tmp_path):
     assert load_results(tmp_path)[0]["name"] == "my run/1"
 
 
+def test_write_result_never_overwrites(tmp_path):
+    row = {"name": "same", "timestamp": "2026-12-22T10:00:00Z", "metrics": {"v": 1}}
+    p1 = write_result(row, tmp_path)
+    p2 = write_result({**row, "metrics": {"v": 2}}, tmp_path)
+    assert p1 != p2
+    assert json.loads(p1.read_text())["metrics"]["v"] == 1
+    assert json.loads(p2.read_text())["metrics"]["v"] == 2
+
+
 def test_flatten():
     assert flatten({"a": {"b": 1, "c": {"d": 2}}, "e": [1]}) == {"a.b": 1, "a.c.d": 2, "e": [1]}
 

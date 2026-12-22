@@ -27,7 +27,13 @@ def write_result(row: dict, results_dir: str | Path = "results") -> Path:
     results_dir.mkdir(parents=True, exist_ok=True)
     row = {"schema_version": SCHEMA_VERSION, **row}
     stamp = row["timestamp"].replace(":", "").replace("-", "")
-    path = results_dir / f"{stamp}_{_safe(row['name'])}.json"
+    base = f"{stamp}_{_safe(row['name'])}"
+    path = results_dir / f"{base}.json"
+    # Never overwrite an earlier measurement (two runs can share a timestamp second).
+    n = 2
+    while path.exists():
+        path = results_dir / f"{base}-{n}.json"
+        n += 1
     tmp = path.with_suffix(".json.tmp")
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(row, f, indent=2)
