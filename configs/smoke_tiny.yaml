@@ -1,0 +1,17 @@
+# Plumbing test only: this tiny model has random weights, so its quality scores and CPU
+# timings mean nothing. Used by tests and CI.
+# (sshleifer/tiny-gpt2 was rejected: it only ships a legacy pickle checkpoint, which
+# current torch refuses to load by default for security reasons.)
+name: smoke_tiny
+model:
+  name: hf-internal-testing/tiny-random-gpt2
+  dtype: auto
+  device: auto
+bench:
+  max_new_tokens: 16
+  warmup: 1
+  repeats: 3
+eval:
+  limit_per_category: 3
+  max_new_tokens: 16
+  perplexity_max_tokens: 128

@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+# Result rows are real measurements; keep them out of git by default and
+# commit the ones you want to publish with `git add -f`.
+results/*
+!results/.gitkeep

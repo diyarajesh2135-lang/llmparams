@@ -1,0 +1,44 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "inferscope"
+version = "0.1.0"
+description = "LLM inference benchmarking lab: sampling, quantization, KV cache, speculative decoding, batching."
+readme = "README.md"
+requires-python = ">=3.10"
+# Exact pins for everything we control. torch is a range on purpose: Colab/Kaggle ship
+# their own CUDA build of torch and reinstalling it would waste minutes and risk breaking
+# the GPU. The exact torch version is recorded in every results row (see env.py).
+dependencies = [
+    "torch>=2.4,<3",
+    "transformers==4.55.3",
+    "PyYAML==6.0.2",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest==8.3.5",
+    "ruff==0.11.2",
+]
+
+[project.scripts]
+inferscope = "inferscope.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "integration: downloads a real (tiny) model from the HuggingFace Hub",
+]
+
+[tool.ruff]
+line-length = 100
+extend-exclude = ["*.ipynb"]  # notebooks contain shell magics (!pip, %cd)
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B"]

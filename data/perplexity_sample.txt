@@ -1,0 +1,5 @@
+A language model reads text one token at a time and predicts what comes next. During generation it repeats this prediction many times, adding each new token to the end of the prompt. Because every step depends on the previous ones, the work cannot be fully done in parallel, which is why generating long answers feels slower than reading a long prompt.
+
+To avoid repeating work, the model keeps the keys and values computed for earlier tokens in a cache. At each new step it only has to compute the attention for the newest token and compare it with what is already stored. The cache grows with the length of the conversation, so long prompts use a lot of memory even when the model weights stay the same size.
+
+Engineers who run these models care about three things at once: how fast the first word appears, how many words per second the system can produce, and how much memory it needs. Making the model smaller by storing its numbers with fewer bits saves memory, but it can also change the quality of the answers, so the trade-off has to be measured rather than assumed.

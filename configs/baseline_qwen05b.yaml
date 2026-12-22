@@ -1,0 +1,15 @@
+# Real small model. Runs on CPU (slow) or on a GPU via notebooks/. Numbers from this config
+# are only publishable when the saved row shows the GPU you intended.
+name: baseline_qwen2.5-0.5b-instruct
+model:
+  name: Qwen/Qwen2.5-0.5B-Instruct
+  dtype: auto   # float16 on GPU, float32 on CPU
+  device: auto
+bench:
+  max_new_tokens: 64
+  warmup: 2
+  repeats: 5
+eval:
+  max_new_tokens: 64
+  use_chat_template: true
+  perplexity_max_tokens: 256

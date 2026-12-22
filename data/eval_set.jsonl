@@ -1,0 +1,80 @@
+{"id": "fact-01", "category": "factual", "prompt": "What is the capital of France?", "answers": ["Paris"]}
+{"id": "fact-02", "category": "factual", "prompt": "What is the capital of Japan?", "answers": ["Tokyo"]}
+{"id": "fact-03", "category": "factual", "prompt": "What is the capital of Australia?", "answers": ["Canberra"]}
+{"id": "fact-04", "category": "factual", "prompt": "What is the capital of Canada?", "answers": ["Ottawa"]}
+{"id": "fact-05", "category": "factual", "prompt": "What is the capital of Brazil?", "answers": ["Brasilia"]}
+{"id": "fact-06", "category": "factual", "prompt": "What is the chemical symbol for gold?", "answers": ["Au"]}
+{"id": "fact-07", "category": "factual", "prompt": "What is the chemical symbol for sodium?", "answers": ["Na"]}
+{"id": "fact-08", "category": "factual", "prompt": "What is the chemical formula of water?", "answers": ["H2O"]}
+{"id": "fact-09", "category": "factual", "prompt": "Which planet is closest to the Sun?", "answers": ["Mercury"]}
+{"id": "fact-10", "category": "factual", "prompt": "Which is the largest planet in our solar system?", "answers": ["Jupiter"]}
+{"id": "fact-11", "category": "factual", "prompt": "How many days are in a leap year?", "answers": ["366"]}
+{"id": "fact-12", "category": "factual", "prompt": "How many sides does a hexagon have?", "answers": ["6", "six"]}
+{"id": "fact-13", "category": "factual", "prompt": "What is the square root of 144?", "answers": ["12", "twelve"]}
+{"id": "fact-14", "category": "factual", "prompt": "What is 7 multiplied by 8?", "answers": ["56", "fifty-six", "fifty six"]}
+{"id": "fact-15", "category": "factual", "prompt": "Who wrote the play Romeo and Juliet?", "answers": ["William Shakespeare", "Shakespeare"]}
+{"id": "fact-16", "category": "factual", "prompt": "Who painted the Mona Lisa?", "answers": ["Leonardo da Vinci", "da Vinci", "Leonardo"]}
+{"id": "fact-17", "category": "factual", "prompt": "Who developed the theory of general relativity?", "answers": ["Albert Einstein", "Einstein"]}
+{"id": "fact-18", "category": "factual", "prompt": "What is the longest river in Africa?", "answers": ["Nile", "the Nile", "Nile River"]}
+{"id": "fact-19", "category": "factual", "prompt": "What is the largest ocean on Earth?", "answers": ["Pacific", "Pacific Ocean"]}
+{"id": "fact-20", "category": "factual", "prompt": "What is the tallest mountain above sea level?", "answers": ["Mount Everest", "Everest"]}
+{"id": "fact-21", "category": "factual", "prompt": "Which gas do plants absorb for photosynthesis?", "answers": ["Carbon dioxide", "CO2"]}
+{"id": "fact-22", "category": "factual", "prompt": "What is the hardest naturally occurring substance?", "answers": ["Diamond"]}
+{"id": "fact-23", "category": "factual", "prompt": "At what temperature in degrees Celsius does water boil at sea level?", "answers": ["100"]}
+{"id": "fact-24", "category": "factual", "prompt": "At what temperature in degrees Fahrenheit does water freeze?", "answers": ["32"]}
+{"id": "fact-25", "category": "factual", "prompt": "How many continents are there?", "answers": ["7", "seven"]}
+{"id": "fact-26", "category": "factual", "prompt": "What is the currency of Japan?", "answers": ["Yen", "Japanese yen"]}
+{"id": "fact-27", "category": "factual", "prompt": "What is the currency of the United Kingdom?", "answers": ["Pound sterling", "Pound", "British pound"]}
+{"id": "fact-28", "category": "factual", "prompt": "What is the official language of Brazil?", "answers": ["Portuguese"]}
+{"id": "fact-29", "category": "factual", "prompt": "Who was the first person to walk on the Moon?", "answers": ["Neil Armstrong", "Armstrong"]}
+{"id": "fact-30", "category": "factual", "prompt": "In which year did World War II end?", "answers": ["1945"]}
+{"id": "fact-31", "category": "factual", "prompt": "Who was the first President of the United States?", "answers": ["George Washington", "Washington"]}
+{"id": "fact-32", "category": "factual", "prompt": "In which year did the Berlin Wall fall?", "answers": ["1989"]}
+{"id": "fact-33", "category": "factual", "prompt": "Which programming language was created by Guido van Rossum?", "answers": ["Python"]}
+{"id": "fact-34", "category": "factual", "prompt": "What does CPU stand for?", "answers": ["Central Processing Unit"]}
+{"id": "fact-35", "category": "factual", "prompt": "What does HTML stand for?", "answers": ["HyperText Markup Language", "Hypertext Markup Language"]}
+{"id": "fact-36", "category": "factual", "prompt": "What is the decimal number 5 written in binary?", "answers": ["101"]}
+{"id": "fact-37", "category": "factual", "prompt": "What does RAM stand for in computing?", "answers": ["Random Access Memory"]}
+{"id": "fact-38", "category": "factual", "prompt": "Who wrote the novel Pride and Prejudice?", "answers": ["Jane Austen", "Austen"]}
+{"id": "fact-39", "category": "factual", "prompt": "What is the smallest prime number?", "answers": ["2", "two"]}
+{"id": "fact-40", "category": "factual", "prompt": "How many bones are in the adult human body?", "answers": ["206"]}
+{"id": "fact-41", "category": "factual", "prompt": "Which organelle is known as the powerhouse of the cell?", "answers": ["Mitochondria", "Mitochondrion"]}
+{"id": "fact-42", "category": "factual", "prompt": "Which chemical element has atomic number 1?", "answers": ["Hydrogen"]}
+{"id": "fact-43", "category": "factual", "prompt": "What is the closest star to Earth?", "answers": ["The Sun", "Sun"]}
+{"id": "fact-44", "category": "factual", "prompt": "What is the capital of Egypt?", "answers": ["Cairo"]}
+{"id": "fact-45", "category": "factual", "prompt": "What is the capital of Germany?", "answers": ["Berlin"]}
+{"id": "fact-46", "category": "factual", "prompt": "What is the capital of Italy?", "answers": ["Rome"]}
+{"id": "fact-47", "category": "factual", "prompt": "Which country has the largest area in the world?", "answers": ["Russia"]}
+{"id": "fact-48", "category": "factual", "prompt": "What is the SI unit of force?", "answers": ["Newton", "N"]}
+{"id": "fact-49", "category": "factual", "prompt": "How many minutes are in an hour?", "answers": ["60", "sixty"]}
+{"id": "fact-50", "category": "factual", "prompt": "Which planet is known as the Red Planet?", "answers": ["Mars"]}
+{"id": "ext-01", "category": "extraction", "prompt": "Alice Johnson is 34 years old and lives in Seattle.", "keys": ["name", "age", "city"], "expected": {"name": "Alice Johnson", "age": 34, "city": "Seattle"}}
+{"id": "ext-02", "category": "extraction", "prompt": "Rahul Mehta, aged 29, works in Mumbai.", "keys": ["name", "age", "city"], "expected": {"name": "Rahul Mehta", "age": 29, "city": "Mumbai"}}
+{"id": "ext-03", "category": "extraction", "prompt": "Maria Garcia is a 41 year old resident of Madrid.", "keys": ["name", "age", "city"], "expected": {"name": "Maria Garcia", "age": 41, "city": "Madrid"}}
+{"id": "ext-04", "category": "extraction", "prompt": "Chen Wei (52) moved to Singapore last year.", "keys": ["name", "age", "city"], "expected": {"name": "Chen Wei", "age": 52, "city": "Singapore"}}
+{"id": "ext-05", "category": "extraction", "prompt": "Sophie Martin, 23, studies in Paris.", "keys": ["name", "age", "city"], "expected": {"name": "Sophie Martin", "age": 23, "city": "Paris"}}
+{"id": "ext-06", "category": "extraction", "prompt": "The customer ordered 3 laptops.", "keys": ["item", "quantity"], "expected": {"item": "laptops", "quantity": 3}}
+{"id": "ext-07", "category": "extraction", "prompt": "She bought 12 notebooks at the store.", "keys": ["item", "quantity"], "expected": {"item": "notebooks", "quantity": 12}}
+{"id": "ext-08", "category": "extraction", "prompt": "We shipped 40 chairs to the warehouse.", "keys": ["item", "quantity"], "expected": {"item": "chairs", "quantity": 40}}
+{"id": "ext-09", "category": "extraction", "prompt": "He returned 2 keyboards yesterday.", "keys": ["item", "quantity"], "expected": {"item": "keyboards", "quantity": 2}}
+{"id": "ext-10", "category": "extraction", "prompt": "The shop restocked 75 mugs this morning.", "keys": ["item", "quantity"], "expected": {"item": "mugs", "quantity": 75}}
+{"id": "ext-11", "category": "extraction", "prompt": "The book 'Dune' was written by Frank Herbert in 1965.", "keys": ["title", "author", "year"], "expected": {"title": "Dune", "author": "Frank Herbert", "year": 1965}}
+{"id": "ext-12", "category": "extraction", "prompt": "'Emma' is a novel by Jane Austen published in 1815.", "keys": ["title", "author", "year"], "expected": {"title": "Emma", "author": "Jane Austen", "year": 1815}}
+{"id": "ext-13", "category": "extraction", "prompt": "George Orwell wrote '1984', which came out in 1949.", "keys": ["title", "author", "year"], "expected": {"title": "1984", "author": "George Orwell", "year": 1949}}
+{"id": "ext-14", "category": "extraction", "prompt": "'Hamlet' was written by William Shakespeare around 1600.", "keys": ["title", "author", "year"], "expected": {"title": "Hamlet", "author": "William Shakespeare", "year": 1600}}
+{"id": "ext-15", "category": "extraction", "prompt": "Mary Shelley published 'Frankenstein' in 1818.", "keys": ["title", "author", "year"], "expected": {"title": "Frankenstein", "author": "Mary Shelley", "year": 1818}}
+{"id": "ext-16", "category": "extraction", "prompt": "The conference takes place in Berlin on 2025-06-12.", "keys": ["city", "date"], "expected": {"city": "Berlin", "date": "2025-06-12"}}
+{"id": "ext-17", "category": "extraction", "prompt": "Our meetup is in Toronto on 2024-11-03.", "keys": ["city", "date"], "expected": {"city": "Toronto", "date": "2024-11-03"}}
+{"id": "ext-18", "category": "extraction", "prompt": "The festival will be held in Lisbon on 2025-08-21.", "keys": ["city", "date"], "expected": {"city": "Lisbon", "date": "2025-08-21"}}
+{"id": "ext-19", "category": "extraction", "prompt": "The workshop is scheduled in Nairobi on 2026-02-14.", "keys": ["city", "date"], "expected": {"city": "Nairobi", "date": "2026-02-14"}}
+{"id": "ext-20", "category": "extraction", "prompt": "Launch event: Sydney, 2025-03-30.", "keys": ["city", "date"], "expected": {"city": "Sydney", "date": "2025-03-30"}}
+{"id": "open-01", "category": "open", "prompt": "Write a short story opening about a lighthouse keeper who finds a message in a bottle."}
+{"id": "open-02", "category": "open", "prompt": "Explain how a transformer language model generates text, in simple words."}
+{"id": "open-03", "category": "open", "prompt": "Describe a day in the life of a robot that works in a library."}
+{"id": "open-04", "category": "open", "prompt": "Give three creative names for a coffee shop run by cats, and explain each."}
+{"id": "open-05", "category": "open", "prompt": "Write a short poem about the sea at night."}
+{"id": "open-06", "category": "open", "prompt": "What are the pros and cons of working from home?"}
+{"id": "open-07", "category": "open", "prompt": "Explain the difference between a process and a thread."}
+{"id": "open-08", "category": "open", "prompt": "Imagine a city on Mars in the year 2100 and describe what it looks like."}
+{"id": "open-09", "category": "open", "prompt": "Give advice to a student preparing for their first job interview."}
+{"id": "open-10", "category": "open", "prompt": "Write a product description for a reusable water bottle."}
