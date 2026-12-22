@@ -14,6 +14,8 @@ from typing import Any, Optional
 
 import yaml
 
+from inferscope.sampling.params import SamplingParams
+
 VALID_DTYPES = {"auto", "float16", "float32", "bfloat16"}
 
 
@@ -52,11 +54,34 @@ class EvalCfg:
 
 
 @dataclass
+class NamedSetting:
+    name: str
+    params: SamplingParams
+
+
+@dataclass
+class SamplingExpCfg:
+    """Module 1 experiment: run the same prompts `repeats` times under each setting."""
+
+    settings: list[NamedSetting] = field(default_factory=list)
+    repeats: int = 10
+    seed: int = 0  # sample r of prompt i uses seed + 1000*i + r, so runs are reproducible
+    factual_limit: Optional[int] = None  # None = all 50 factual prompts
+    creative_limit: Optional[int] = None  # None = all 10 open prompts
+    max_new_tokens_factual: int = 16
+    max_new_tokens_creative: int = 64
+    # "Best creative setting" must not loop: repetition rate above this disqualifies it.
+    max_repetition_rate: float = 0.3
+
+
+@dataclass
 class RunCfg:
     name: str
     model: ModelCfg
     bench: BenchCfg = field(default_factory=BenchCfg)
     eval: EvalCfg = field(default_factory=EvalCfg)
+    experiment: str = "baseline"  # baseline | sampling
+    sampling: Optional[SamplingExpCfg] = None
 
 
 def _build(cls: type, data: dict[str, Any], where: str):
@@ -75,7 +100,7 @@ def _build(cls: type, data: dict[str, Any], where: str):
 def config_from_dict(d: dict[str, Any]) -> RunCfg:
     if not isinstance(d, dict):
         raise ConfigError("Config root must be a mapping")
-    allowed = {"name", "model", "bench", "eval"}
+    allowed = {"name", "model", "bench", "eval", "experiment", "sampling"}
     unknown = set(d) - allowed
     if unknown:
         raise ConfigError(
@@ -90,8 +115,35 @@ def config_from_dict(d: dict[str, Any]) -> RunCfg:
         model=_build(ModelCfg, d["model"], "model"),
         bench=_build(BenchCfg, d.get("bench", {}), "bench"),
         eval=_build(EvalCfg, d.get("eval", {}), "eval"),
+        experiment=str(d.get("experiment", "baseline")),
+        sampling=_build_sampling(d["sampling"]) if "sampling" in d else None,
     )
     _validate(cfg)
+    return cfg
+
+
+def _build_sampling(d: dict[str, Any]) -> SamplingExpCfg:
+    if not isinstance(d, dict):
+        raise ConfigError("'sampling' must be a mapping")
+    d = dict(d)
+    raw_settings = d.pop("settings", [])
+    cfg = _build(SamplingExpCfg, d, "sampling")
+    names = set()
+    for i, s in enumerate(raw_settings):
+        if not isinstance(s, dict) or "name" not in s:
+            raise ConfigError(f"sampling.settings[{i}] must be a mapping with a 'name'")
+        s = dict(s)
+        name = str(s.pop("name"))
+        if name in names:
+            raise ConfigError(f"Duplicate sampling setting name '{name}'")
+        names.add(name)
+        try:
+            params = _build(SamplingParams, s, f"sampling.settings[{name}]")
+        except ValueError as e:  # SamplingParams range checks
+            if isinstance(e, ConfigError):
+                raise
+            raise ConfigError(f"sampling.settings[{name}]: {e}") from e
+        cfg.settings.append(NamedSetting(name=name, params=params))
     return cfg
 
 
@@ -104,6 +156,13 @@ def _validate(cfg: RunCfg) -> None:
         raise ConfigError("bench.repeats must be >= 1 and bench.warmup >= 0")
     if cfg.bench.max_new_tokens < 1 or cfg.eval.max_new_tokens < 1:
         raise ConfigError("max_new_tokens must be >= 1")
+    if cfg.experiment not in {"baseline", "sampling"}:
+        raise ConfigError("experiment must be 'baseline' or 'sampling'")
+    if cfg.experiment == "sampling":
+        if cfg.sampling is None or not cfg.sampling.settings:
+            raise ConfigError("experiment 'sampling' needs a 'sampling' section with settings")
+        if cfg.sampling.repeats < 2:
+            raise ConfigError("sampling.repeats must be >= 2 to measure consistency")
 
 
 def load_config(path: str | Path) -> RunCfg:

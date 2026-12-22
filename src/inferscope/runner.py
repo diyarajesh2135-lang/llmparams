@@ -14,16 +14,10 @@ from inferscope.loaders import load_model, param_bytes
 from inferscope.metrics.memory import track_peak_memory
 from inferscope.metrics.quality import perplexity
 from inferscope.metrics.timing import benchmark
+from inferscope.modules.sampling_experiment import run_sampling_experiment
 
 
-def run_experiment(cfg: RunCfg) -> dict:
-    env = collect_env()
-    timestamp = utc_timestamp()
-
-    t = time.perf_counter()
-    model, tokenizer, device = load_model(cfg.model)
-    load_s = time.perf_counter() - t
-
+def _baseline_metrics(cfg: RunCfg, model, tokenizer, device: str) -> dict:
     # --- speed + memory: fixed prompt, always exactly max_new_tokens tokens ---
     prompt_ids = encode_prompt(tokenizer, cfg.bench.prompt, False, device)
 
@@ -35,9 +29,7 @@ def run_experiment(cfg: RunCfg) -> dict:
         speed = benchmark(run_once, warmup=cfg.bench.warmup, repeats=cfg.bench.repeats)
 
     metrics: dict = {
-        "load_time_s": load_s,
         "prompt_tokens": int(prompt_ids.shape[1]),
-        "weights_bytes": param_bytes(model),
         "peak_gpu_memory_bytes": mem.peak_bytes,  # None on CPU
         **speed,
     }
@@ -49,9 +41,28 @@ def run_experiment(cfg: RunCfg) -> dict:
             model, tokenizer, text, device, max_tokens=cfg.eval.perplexity_max_tokens
         )
         metrics["quality"] = run_eval(model, tokenizer, device, cfg.eval)
+    return metrics
+
+
+def run_experiment(cfg: RunCfg) -> dict:
+    env = collect_env()
+    timestamp = utc_timestamp()
+
+    t = time.perf_counter()
+    model, tokenizer, device = load_model(cfg.model)
+    load_s = time.perf_counter() - t
+
+    metrics: dict = {"load_time_s": load_s, "weights_bytes": param_bytes(model)}
+    if cfg.experiment == "sampling":
+        metrics["sampling"] = run_sampling_experiment(
+            model, tokenizer, device, cfg.sampling, cfg.eval
+        )
+    else:
+        metrics.update(_baseline_metrics(cfg, model, tokenizer, device))
 
     return {
         "name": cfg.name,
+        "experiment": cfg.experiment,
         "timestamp": timestamp,
         "device": device,
         "config": dataclasses.asdict(cfg),

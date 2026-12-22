@@ -1,0 +1,18 @@
+# Plumbing test for the sampling experiment (random-weights model: results are meaningless).
+name: smoke_sampling_tiny
+experiment: sampling
+model:
+  name: hf-internal-testing/tiny-random-gpt2
+eval:
+  use_chat_template: false
+sampling:
+  repeats: 3
+  factual_limit: 2
+  creative_limit: 2
+  max_new_tokens_factual: 6
+  max_new_tokens_creative: 12
+  settings:
+    - {name: greedy, temperature: 0}
+    - {name: t1.0, temperature: 1.0}
+    - {name: topk5_p0.9_minp0.05, temperature: 1.0, top_k: 5, top_p: 0.9, min_p: 0.05}
+    - {name: rep1.3_freq0.5, temperature: 1.0, repetition_penalty: 1.3, frequency_penalty: 0.5}

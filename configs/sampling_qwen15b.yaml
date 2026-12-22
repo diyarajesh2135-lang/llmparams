@@ -1,0 +1,31 @@
+# Module 1 experiment on the project's main small model. Intended for a Colab T4 (FP16).
+# Cost: every setting generates 10 samples for each prompt; expect tens of minutes on a T4.
+# Lower `repeats` / the limits below for a quicker, noisier run.
+name: sampling_qwen2.5-1.5b-instruct
+experiment: sampling
+model:
+  name: Qwen/Qwen2.5-1.5B-Instruct
+  dtype: auto
+  device: auto
+eval:
+  use_chat_template: true
+sampling:
+  repeats: 10
+  seed: 0
+  factual_limit: 30      # of the 50 factual prompts
+  creative_limit: 10     # all open prompts
+  max_new_tokens_factual: 16
+  max_new_tokens_creative: 64
+  max_repetition_rate: 0.3
+  settings:
+    - {name: greedy, temperature: 0}
+    - {name: t0.3, temperature: 0.3}
+    - {name: t0.7, temperature: 0.7}
+    - {name: t1.0, temperature: 1.0}
+    - {name: t1.5, temperature: 1.5}
+    - {name: top_k40_t1.0, temperature: 1.0, top_k: 40}
+    - {name: top_p0.9_t1.0, temperature: 1.0, top_p: 0.9}
+    - {name: min_p0.05_t1.0, temperature: 1.0, min_p: 0.05}
+    - {name: t0.7_top_p0.9, temperature: 0.7, top_p: 0.9}
+    - {name: t0.7_rep1.2, temperature: 0.7, repetition_penalty: 1.2}
+    - {name: t0.7_freq0.5_pres0.5, temperature: 0.7, frequency_penalty: 0.5, presence_penalty: 0.5}

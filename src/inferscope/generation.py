@@ -31,6 +31,13 @@ def encode_prompt(tokenizer, text: str, use_chat_template: bool, device: str) ->
     return ids.to(device)
 
 
+def _pick(last_logits: torch.Tensor, choose, generated: list[int]) -> int:
+    """last_logits has shape (1, vocab)."""
+    if choose is None:
+        return int(last_logits.argmax(dim=-1).item())
+    return int(choose(last_logits[0], generated))
+
+
 @torch.inference_mode()  # no autograd bookkeeping: less memory, a bit faster
 def decode_ids(
     model,
@@ -38,8 +45,12 @@ def decode_ids(
     max_new_tokens: int,
     eos_id: int | None = None,
     clock: Callable[[], float] = time.perf_counter,
+    choose: Callable[[torch.Tensor, list[int]], int] | None = None,
 ) -> tuple[list[int], GenTiming]:
-    """Greedy-decode with the KV cache. Returns (new token ids, timing).
+    """Decode with the KV cache. Returns (new token ids, timing).
+
+    `choose(logits, generated_so_far) -> token_id` picks each token; it is where a
+    `Sampler` plugs in. With `choose=None` we take the argmax, i.e. greedy decoding.
 
     Two phases:
     1. Prefill: one forward pass over the whole prompt. It builds the KV cache and gives
@@ -58,11 +69,12 @@ def decode_ids(
     # models return a legacy tuple cache is deprecated in transformers 4.55.)
     past = DynamicCache()
     out = model(input_ids=input_ids, past_key_values=past, use_cache=True)
-    token = int(out.logits[:, -1, :].argmax(dim=-1).item())  # .item() also forces a sync
+    new_ids: list[int] = []
+    token = _pick(out.logits[:, -1, :], choose, new_ids)  # .item() also forces a sync
     sync(device)
     ttft = clock() - t0
 
-    new_ids = [token]
+    new_ids.append(token)
     step_times: list[float] = []
 
     while len(new_ids) < max_new_tokens and token != eos_id:
@@ -70,7 +82,7 @@ def decode_ids(
         sync(device)
         t = clock()
         out = model(input_ids=step_in, past_key_values=past, use_cache=True)
-        token = int(out.logits[:, -1, :].argmax(dim=-1).item())
+        token = _pick(out.logits[:, -1, :], choose, new_ids)
         sync(device)
         step_times.append(clock() - t)
         new_ids.append(token)

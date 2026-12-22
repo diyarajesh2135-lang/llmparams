@@ -1,13 +1,18 @@
-"""Command line: `python -m inferscope run --config configs/smoke_tiny.yaml`."""
+"""Command line.
+
+    python -m inferscope run   --config configs/smoke_tiny.yaml
+    python -m inferscope trace --model Qwen/Qwen2.5-0.5B-Instruct --prompt "..." --top-p 0.9
+    python -m inferscope report --result results/<file>.json
+"""
 
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 
-from inferscope.config import load_config
+from inferscope.config import ModelCfg, load_config
 from inferscope.results import write_result
-from inferscope.runner import run_experiment
 
 
 def _fmt(x, spec: str = ".4g", none: str = "n/a") -> str:
@@ -18,6 +23,11 @@ def print_summary(row: dict) -> None:
     m = row["metrics"]
     gpu = row["env"]["gpu_name"] or "none (CPU)"
     print(f"\n== {row['name']} on {gpu} ==")
+    if "sampling" in m:
+        from inferscope.modules.sampling_experiment import render_table
+
+        print(render_table(m["sampling"]))
+        return
     print(f"TTFT (median):        {_fmt(m['ttft_s'])} s")
     print(f"TPOT (median):        {_fmt(m['tpot_s'])} s")
     print(f"tokens/sec (median):  {_fmt(m['tokens_per_s'])}")
@@ -33,13 +43,8 @@ def print_summary(row: dict) -> None:
               f"{_fmt(q['json_exact_match'])}  (n={q['n_extraction']})")
 
 
-def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="inferscope")
-    sub = parser.add_subparsers(dest="command", required=True)
-    run = sub.add_parser("run", help="run one experiment from a YAML config")
-    run.add_argument("--config", required=True, help="path to a YAML config")
-    run.add_argument("--results-dir", default="results", help="where to write the result row")
-    args = parser.parse_args(argv)
+def cmd_run(args) -> int:
+    from inferscope.runner import run_experiment
 
     cfg = load_config(args.config)
     row = run_experiment(cfg)
@@ -47,6 +52,75 @@ def main(argv: list[str] | None = None) -> int:
     print_summary(row)
     print(f"\nSaved: {path}")
     return 0
+
+
+def cmd_report(args) -> int:
+    with open(args.result, encoding="utf-8") as f:
+        row = json.load(f)
+    print_summary(row)
+    return 0
+
+
+def cmd_trace(args) -> int:
+    from inferscope.loaders import load_model
+    from inferscope.sampling import SamplingParams
+    from inferscope.sampling.trace import trace_generation
+    from inferscope.sampling.viewer import render_html, render_text
+
+    params = SamplingParams(
+        temperature=args.temperature, top_k=args.top_k, top_p=args.top_p, min_p=args.min_p,
+        repetition_penalty=args.repetition_penalty,
+        frequency_penalty=args.frequency_penalty, presence_penalty=args.presence_penalty,
+    )
+    model, tokenizer, device = load_model(ModelCfg(name=args.model, device=args.device))
+    text, trace = trace_generation(
+        model, tokenizer, device, args.prompt, params, args.max_new_tokens,
+        seed=args.seed, use_chat_template=args.chat_template,
+    )
+    print(render_text(trace, params))
+    print("Generated:", ascii(text))
+    if args.html:
+        with open(args.html, "w", encoding="utf-8") as f:
+            f.write(render_html(trace, params, args.prompt))
+        print(f"Wrote {args.html}")
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="inferscope")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    run = sub.add_parser("run", help="run one experiment from a YAML config")
+    run.add_argument("--config", required=True, help="path to a YAML config")
+    run.add_argument("--results-dir", default="results", help="where to write the result row")
+    run.set_defaults(func=cmd_run)
+
+    rep = sub.add_parser("report", help="print the summary/table of a saved result row")
+    rep.add_argument("--result", required=True, help="path to a results/*.json file")
+    rep.set_defaults(func=cmd_report)
+
+    tr = sub.add_parser("trace", help="token probability viewer for one prompt")
+    tr.add_argument("--model", required=True)
+    tr.add_argument("--prompt", required=True)
+    tr.add_argument("--device", default="auto", choices=["auto", "cpu", "cuda"])
+    tr.add_argument("--max-new-tokens", type=int, default=20)
+    tr.add_argument("--temperature", type=float, default=1.0, help="0 = greedy")
+    tr.add_argument("--top-k", type=int, default=0)
+    tr.add_argument("--top-p", type=float, default=1.0)
+    tr.add_argument("--min-p", type=float, default=0.0)
+    tr.add_argument("--repetition-penalty", type=float, default=1.0)
+    tr.add_argument("--frequency-penalty", type=float, default=0.0)
+    tr.add_argument("--presence-penalty", type=float, default=0.0)
+    tr.add_argument("--seed", type=int, default=0)
+    tr.add_argument("--chat-template", action="store_true", help="for *-Instruct models")
+    tr.add_argument("--html", help="also write a standalone HTML page to this path")
+    tr.set_defaults(func=cmd_trace)
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    return args.func(args)
 
 
 if __name__ == "__main__":
