@@ -91,6 +91,21 @@ class KvCacheCfg:
 
 
 @dataclass
+class SpecCfg:
+    """Module 4 experiment: speculative decoding (small draft model + big target model)."""
+
+    draft_model: str = "Qwen/Qwen2.5-0.5B-Instruct"
+    draft_dtype: str = "auto"
+    num_draft_tokens: list[int] = field(default_factory=lambda: [2, 4, 8])  # k, tried one by one
+    prompts_per_type: int = 5  # prompts taken from each eval-set category (the "prompt types")
+    max_new_tokens: int = 64
+    warmup: int = 1  # untimed generations before measuring (CUDA warm-up)
+    repeats: int = 2  # each prompt is timed this many times per mode; the median is used
+    use_chat_template: bool = True  # True for *-Instruct models
+    eval_path: str = "data/eval_set.jsonl"
+
+
+@dataclass
 class RunCfg:
     name: str
     model: ModelCfg
@@ -99,6 +114,7 @@ class RunCfg:
     experiment: str = "baseline"  # baseline | sampling | kv_cache
     sampling: Optional[SamplingExpCfg] = None
     kv_cache: Optional[KvCacheCfg] = None
+    speculative: Optional[SpecCfg] = None
 
 
 def _build(cls: type, data: dict[str, Any], where: str):
@@ -117,7 +133,8 @@ def _build(cls: type, data: dict[str, Any], where: str):
 def config_from_dict(d: dict[str, Any]) -> RunCfg:
     if not isinstance(d, dict):
         raise ConfigError("Config root must be a mapping")
-    allowed = {"name", "model", "bench", "eval", "experiment", "sampling", "kv_cache"}
+    allowed = {"name", "model", "bench", "eval", "experiment", "sampling", "kv_cache",
+               "speculative"}
     unknown = set(d) - allowed
     if unknown:
         raise ConfigError(
@@ -135,6 +152,9 @@ def config_from_dict(d: dict[str, Any]) -> RunCfg:
         experiment=str(d.get("experiment", "baseline")),
         sampling=_build_sampling(d["sampling"]) if "sampling" in d else None,
         kv_cache=_build(KvCacheCfg, d["kv_cache"], "kv_cache") if "kv_cache" in d else None,
+        speculative=(
+            _build(SpecCfg, d["speculative"], "speculative") if "speculative" in d else None
+        ),
     )
     _validate(cfg)
     return cfg
@@ -178,8 +198,22 @@ def _validate(cfg: RunCfg) -> None:
         raise ConfigError("bench.repeats must be >= 1 and bench.warmup >= 0")
     if cfg.bench.max_new_tokens < 1 or cfg.eval.max_new_tokens < 1:
         raise ConfigError("max_new_tokens must be >= 1")
-    if cfg.experiment not in {"baseline", "sampling", "kv_cache"}:
-        raise ConfigError("experiment must be 'baseline', 'sampling' or 'kv_cache'")
+    if cfg.experiment not in {"baseline", "sampling", "kv_cache", "speculative"}:
+        raise ConfigError(
+            "experiment must be 'baseline', 'sampling', 'kv_cache' or 'speculative'"
+        )
+    if cfg.experiment == "speculative":
+        sp = cfg.speculative
+        if sp is None:
+            raise ConfigError("experiment 'speculative' needs a 'speculative' section")
+        if sp.draft_dtype not in VALID_DTYPES:
+            raise ConfigError(f"speculative.draft_dtype must be one of {sorted(VALID_DTYPES)}")
+        if not sp.num_draft_tokens or any(k < 1 for k in sp.num_draft_tokens):
+            raise ConfigError("speculative.num_draft_tokens must be positive integers")
+        if sp.prompts_per_type < 1 or sp.repeats < 1 or sp.warmup < 0 or sp.max_new_tokens < 2:
+            raise ConfigError(
+                "speculative: prompts_per_type >= 1, repeats >= 1, warmup >= 0, max_new_tokens >= 2"
+            )
     if cfg.experiment == "kv_cache":
         kv = cfg.kv_cache
         if kv is None:

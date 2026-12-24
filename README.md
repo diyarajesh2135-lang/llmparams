@@ -3,7 +3,7 @@
 A lab for measuring how decoding settings and inference optimisations change an LLM's
 speed, memory and output quality.
 
-> **Status: Phase 3 (quantization + KV cache) done and measured on a Colab T4.** Every number in this
+> **Status: Phase 3 measured on a Colab T4; Phase 4 (speculative decoding) code done, GPU run pending.** Every number in this
 > README comes from a real run; the raw rows are in `docs/measured/`. Sampling has no GPU results yet.
 
 ## Quick start (CPU, tiny model)
@@ -74,3 +74,18 @@ accuracy is one question in 50 and is noise. KV cache size matched the formula e
 `docs/measured/colab-t4-2026-12-24/charts/` (open locally; GitHub does not render them).
 
 Not done: GGUF/llama.cpp. A GPTQ checkpoint config exists but is untested.
+
+## Speculative decoding (Module 4)
+
+A small draft model (Qwen2.5-0.5B) guesses k tokens; the target (1.5B / 3B) checks them in one pass.
+Greedy output is identical to the target alone. The experiment reports speed-up, acceptance rate and
+the fraction of identical outputs per prompt type and k. Run on Colab:
+`notebooks/03_colab_speculative.ipynb`.
+
+```powershell
+python -m inferscope run --config configs/spec_qwen15b_draft05b.yaml
+python -m inferscope plot speculative --results <spec run>.json --out charts
+```
+
+Status: code and CPU tests (tiny random models) done. No real-model speculative results exist yet, so
+none are shown here.

@@ -1,0 +1,16 @@
+# Module 4: Qwen2.5-0.5B-Instruct drafts for Qwen2.5-1.5B-Instruct (Colab T4, FP16).
+name: spec_qwen2.5-1.5b_draft_0.5b
+experiment: speculative
+model:
+  name: Qwen/Qwen2.5-1.5B-Instruct
+  dtype: float16
+  device: auto
+speculative:
+  draft_model: Qwen/Qwen2.5-0.5B-Instruct
+  draft_dtype: float16
+  num_draft_tokens: [2, 4, 8]
+  prompts_per_type: 8
+  max_new_tokens: 96
+  warmup: 1
+  repeats: 3
+  use_chat_template: true

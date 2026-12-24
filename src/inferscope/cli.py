@@ -5,6 +5,7 @@
     python -m inferscope report --result results/<file>.json
     python -m inferscope plot quantization --results a.json b.json c.json --out charts
     python -m inferscope plot kv-cache --results results/<kv run>.json --out charts
+    python -m inferscope plot speculative --results results/<spec run>.json --out charts
 """
 
 from __future__ import annotations
@@ -34,6 +35,11 @@ def print_summary(row: dict) -> None:
         from inferscope.modules.kv_cache import render_summary
 
         print(render_summary(m["kv_cache"]))
+        return
+    if "speculative" in m:
+        from inferscope.modules.speculative import render_table as spec_table
+
+        print(spec_table(m["speculative"]))
         return
     print(f"TTFT (median):        {_fmt(m['ttft_s'])} s")
     print(f"TPOT (median):        {_fmt(m['tpot_s'])} s")
@@ -89,6 +95,11 @@ def cmd_plot(args) -> int:
             fig = charts.quality_vs_memory_fig(result, metric)
             for path in charts.save_figure(fig, f"{out}/quality_vs_memory_{metric}"):
                 print(f"Wrote {path}")
+    elif args.kind == "speculative":
+        (row,) = _load_rows(args.results)
+        spec = row["metrics"]["speculative"]
+        for path in charts.save_figure(charts.speculative_fig(spec), f"{out}/speculative"):
+            print(f"Wrote {path}")
     else:  # kv-cache
         (row,) = _load_rows(args.results)
         kv = row["metrics"]["kv_cache"]
@@ -140,7 +151,7 @@ def build_parser() -> argparse.ArgumentParser:
     rep.set_defaults(func=cmd_report)
 
     pl = sub.add_parser("plot", help="make charts from saved result rows")
-    pl.add_argument("kind", choices=["quantization", "kv-cache"])
+    pl.add_argument("kind", choices=["quantization", "kv-cache", "speculative"])
     pl.add_argument("--results", nargs="+", required=True, help="result JSON file(s)")
     pl.add_argument("--out", default="charts", help="output folder")
     pl.set_defaults(func=cmd_plot)

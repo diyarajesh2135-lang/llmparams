@@ -318,3 +318,91 @@ python -m inferscope plot kv-cache --results <kv.json> --out charts
    The formula counts weights only. Add the KV cache (grows with context and batch), activations
    and logits, CUDA context, allocator caching/fragmentation, and layers that are not quantized.
    I store formula, measured weights and measured peak side by side to show each gap.
+
+## Phase 4: Speculative decoding
+
+### Concepts
+
+**Why decode is slow.** Each new token needs one full pass through the model, and at batch size 1 that
+pass is limited by reading the weights from memory, not by arithmetic. A forward pass over k+1 tokens at
+once costs only a little more than over 1 token, because the weights are read once either way.
+
+**Speculative decoding** exploits that. A small *draft* model (here Qwen2.5-0.5B) cheaply guesses the next
+k tokens. The big *target* model then scores all k guesses in ONE forward pass and keeps the longest prefix
+it agrees with, plus one token of its own (from the first disagreement, or after the last guess). Every
+round therefore yields between 1 and k+1 tokens for one target pass.
+
+**Why the output does not change (greedy).** A guess is accepted only if it equals the token the target
+itself would have picked (its argmax) at that position. So the final text is exactly the target's greedy
+text; a bad draft only wastes time. We test this directly: a deliberately wrong draft still gives
+identical output. (With sampling, HF uses rejection sampling to preserve the target's distribution; we
+only measure the greedy case.)
+
+**Acceptance rate** = accepted drafted tokens / drafted tokens. **Tokens per target pass** =
+(accepted + rounds) / rounds. Speed-up depends on both and on how cheap the draft is: a high
+acceptance rate with a draft that is nearly as slow as the target gains nothing. Under the simplifying
+assumption that each guess is accepted independently with probability a, the expected tokens per round is
+(1 - a^(k+1)) / (1 - a) (Leviathan et al., 2023); more drafted tokens only help while a stays high.
+
+**Prompt type matters** because acceptance does. Predictable continuations (copying, templates, JSON
+structure) are easy for a small model; open-ended text is not.
+
+### How the code implements it
+
+| Idea | Where |
+|---|---|
+| Experiment: baseline vs assisted generation per prompt type and k | `modules/speculative.py` |
+| Fixed k (confidence threshold and adaptive schedule off) | `configure_draft` |
+| Acceptance statistics | `record_rounds` wraps `AssistedCandidateGenerator.update_candidate_strategy` |
+| Greedy settings for both modes (Qwen ships a repetition penalty) | `GREEDY` in `modules/speculative.py` |
+| Prompt types = eval-set categories | `build_prompts` |
+| Chart: speed-up and acceptance vs k | `analysis/charts.py` (`speculative_fig`) |
+
+What I verified in transformers 4.55.3 source (not from memory): HF reads `num_assistant_tokens`,
+its schedule and `assistant_confidence_threshold` from the *assistant's* `generation_config` (defaults 20,
+"constant", 0.4: so by default the draft stops early when unsure); `generate()` returns no acceptance
+statistics; `_assisted_decoding` calls `update_candidate_strategy(input_ids, new_logits, n_matches)` after
+every round, where `new_logits` has candidate_length + 1 positions. The acceptance hook depends on that
+internal method, so it is tied to this pinned version.
+
+Verified locally on CPU (tiny random GPT-2 models only): a draft identical to the target is accepted 100%
+and yields k+1 tokens per round; a different random draft still gives identical output; the hook restores
+the original method. NOT verified: any real-model run. My CPU attempt with two Qwen2.5-0.5B copies ran out
+of memory on this machine (3 GB free), so the first real measurement is the Colab run.
+
+### Commands (GPU)
+
+```powershell
+python -m inferscope run --config configs/spec_qwen15b_draft05b.yaml
+python -m inferscope run --config configs/spec_qwen3b_draft05b.yaml
+python -m inferscope plot speculative --results <spec run>.json --out charts
+```
+
+### Interview questions
+
+1. **Why can you get several tokens for roughly the price of one?**
+   Decoding one token at batch 1 is memory-bandwidth bound: the cost is streaming the weights. Checking k
+   extra positions in the same pass reuses those weights, so the extra compute is small. The draft's
+   guesses turn k sequential target passes into one.
+
+2. **Why is the output identical to the target alone?**
+   Under greedy decoding a drafted token is kept only if it equals the target's own argmax at that
+   position, and the target supplies the next token after the last match. The result is the target's
+   greedy sequence by construction; draft quality only changes speed. (Tiny numeric differences between
+   a batched and a one-token pass can in principle flip a near-tie, which is why the experiment records
+   the fraction of identical outputs instead of assuming 100%.)
+
+3. **What determines whether you get a speed-up?**
+   The acceptance rate, the number of drafted tokens k, and the draft's cost relative to the target. If
+   the draft is accurate and much cheaper you gain; if acceptance is low you pay for draft passes and
+   still do roughly one target pass per token, so you can end up slower than the target alone.
+
+4. **Why measure acceptance by prompt type?**
+   Acceptance is a property of how predictable the text is to the small model. Structured or copyable
+   output (JSON, short factual answers) tends to be easier than open-ended writing, so one global
+   number hides the cases where it helps. (Whether that holds for our models is what the run measures.)
+
+5. **What are the constraints on the draft model?**
+   It must share the target's tokenizer/vocabulary (HF also supports different tokenizers, but I check
+   equality), fit in memory next to the target, and be fast enough that drafting k tokens costs much less
+   than one target pass. Extra memory for the draft is the price; I record the draft's weight size.

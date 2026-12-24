@@ -19,6 +19,7 @@ from inferscope.metrics.quality import perplexity
 from inferscope.metrics.timing import benchmark
 from inferscope.modules.kv_cache import run_kv_cache_experiment
 from inferscope.modules.sampling_experiment import run_sampling_experiment
+from inferscope.modules.speculative import run_speculative_experiment
 
 
 def _baseline_metrics(cfg: RunCfg, model, tokenizer, device: str) -> dict:
@@ -79,6 +80,10 @@ def run_experiment(cfg: RunCfg) -> dict:
     elif cfg.experiment == "kv_cache":
         metrics["kv_cache"] = run_kv_cache_experiment(
             model, tokenizer, device, hf_config, cfg.kv_cache
+        )
+    elif cfg.experiment == "speculative":
+        metrics["speculative"] = run_speculative_experiment(
+            model, tokenizer, device, cfg.speculative
         )
     else:
         metrics.update(_baseline_metrics(cfg, model, tokenizer, device))

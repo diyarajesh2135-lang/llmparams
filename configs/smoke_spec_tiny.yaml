@@ -1,0 +1,13 @@
+# Plumbing test for speculative decoding (random weights; numbers are meaningless).
+name: smoke_spec_tiny
+experiment: speculative
+model:
+  name: hf-internal-testing/tiny-random-gpt2
+speculative:
+  draft_model: hf-internal-testing/tiny-random-gpt2
+  num_draft_tokens: [2, 4]
+  prompts_per_type: 2
+  max_new_tokens: 12
+  warmup: 1
+  repeats: 1
+  use_chat_template: false

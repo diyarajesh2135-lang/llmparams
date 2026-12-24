@@ -94,6 +94,29 @@ def cache_latency_fig(on_off: dict):
     return fig
 
 
+def speculative_fig(result: dict):
+    """Two panels: speed-up and acceptance rate vs k, one line per prompt type."""
+    from plotly.subplots import make_subplots
+
+    go = _go()
+    fig = make_subplots(rows=1, cols=2, subplot_titles=("Speed-up vs k", "Acceptance rate vs k"))
+    types = sorted({c["prompt_type"] for c in result["cells"]})
+    for t in types:
+        cells = sorted((c for c in result["cells"] if c["prompt_type"] == t), key=lambda c: c["k"])
+        ks = [c["k"] for c in cells]
+        fig.add_trace(go.Scatter(x=ks, y=[c["speedup"] for c in cells], mode="lines+markers",
+                                 name=t, legendgroup=t), row=1, col=1)
+        fig.add_trace(go.Scatter(x=ks, y=[c["acceptance_rate"] for c in cells],
+                                 mode="lines+markers", name=t, legendgroup=t, showlegend=False),
+                      row=1, col=2)
+    fig.add_hline(y=1.0, line_dash="dot", line_color="#999", row=1, col=1)
+    fig.update_xaxes(title_text="draft tokens per round (k)")
+    fig.update_yaxes(title_text="x faster than target alone", row=1, col=1)
+    fig.update_yaxes(title_text="accepted / drafted", range=[0, 1], row=1, col=2)
+    fig.update_layout(title=f"Speculative decoding (draft: {result['draft_model']})")
+    return fig
+
+
 def save_figure(fig, base: str | Path) -> list[Path]:
     """Write `<base>.html` (interactive). Also `<base>.png` if the kaleido package works."""
     base = Path(base)
