@@ -3,8 +3,8 @@
 A lab for measuring how decoding settings and inference optimisations change an LLM's
 speed, memory and output quality.
 
-> **Status: Phase 3 (quantization + KV cache) code complete; GPU runs pending.** No benchmark results are published yet. Every number
-> that appears in this README will come from a real run saved in `results/`.
+> **Status: Phase 3 (quantization + KV cache) done and measured on a Colab T4.** Every number in this
+> README comes from a real run; the raw rows are in `docs/measured/`. Sampling has no GPU results yet.
 
 ## Quick start (CPU, tiny model)
 
@@ -56,5 +56,21 @@ python -m inferscope run --config configs/kv_cache_qwen15b.yaml
 python -m inferscope plot kv-cache --results <kv.json> --out charts
 ```
 
-Not done: GGUF/llama.cpp. A GPTQ checkpoint config exists but is untested. No quantization or
-KV-cache results are published yet: charts and numbers will be added only from real GPU runs.
+### Measured on a Colab T4 (2026-12-24)
+
+Qwen2.5-1.5B-Instruct, FP16 compute, one run per config. Source rows:
+`docs/measured/colab-t4-2026-12-24/results/`.
+
+| config | peak mem GiB | perplexity | factual acc (n=50) | tok/s |
+|---|---|---|---|---|
+| float16 | 2.887 | 15.181 | 0.92 | 33.54 |
+| int8 | 1.686 | 15.161 | 0.92 | 6.83 |
+| nf4 | 1.143 | 16.384 | 0.94 | 22.82 |
+
+INT8 and NF4 saved 41.6% and 60.4% of peak memory but were slower than FP16 here. The 0.94 vs 0.92
+accuracy is one question in 50 and is noise. KV cache size matched the formula exactly from 512 to
+4096 tokens (14.41 to 112.41 MiB). One run per config, one GPU, small eval set. Details and caveats:
+`docs/learning-notes.md` (Phase 3). Interactive charts are the HTML files in
+`docs/measured/colab-t4-2026-12-24/charts/` (open locally; GitHub does not render them).
+
+Not done: GGUF/llama.cpp. A GPTQ checkpoint config exists but is untested.

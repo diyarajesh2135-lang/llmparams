@@ -1,0 +1,522 @@
+{
+  "schema_version": 1,
+  "name": "quant_int8_qwen2.5-1.5b-instruct",
+  "experiment": "baseline",
+  "timestamp": "2026-12-24T06:31:56Z",
+  "device": "cuda",
+  "config": {
+    "name": "quant_int8_qwen2.5-1.5b-instruct",
+    "model": {
+      "name": "Qwen/Qwen2.5-1.5B-Instruct",
+      "dtype": "float16",
+      "device": "cuda",
+      "quant": "int8"
+    },
+    "bench": {
+      "prompt": "The key idea behind caching key and value tensors in a transformer is",
+      "max_new_tokens": 64,
+      "warmup": 2,
+      "repeats": 5
+    },
+    "eval": {
+      "enabled": true,
+      "path": "data/eval_set.jsonl",
+      "limit_per_category": null,
+      "max_new_tokens": 96,
+      "use_chat_template": true,
+      "perplexity_path": "data/perplexity_sample.txt",
+      "perplexity_max_tokens": 256
+    },
+    "experiment": "baseline",
+    "sampling": null,
+    "kv_cache": null
+  },
+  "env": {
+    "python": "3.13.18",
+    "os": "Linux-6.6.159+-x86_64-with-glibc2.39",
+    "cpu": "x86_64",
+    "torch": "2.14.1+cu130",
+    "transformers": "4.55.3",
+    "cuda_available": true,
+    "cuda_version": "13.0",
+    "gpu_name": "Tesla T4",
+    "gpu_total_memory_bytes": 15637086208,
+    "gpu_compute_capability": [
+      7,
+      5
+    ],
+    "nvidia_driver": "580.82.07",
+    "git_sha": "0846798"
+  },
+  "metrics": {
+    "load_time_s": 13.908267108000018,
+    "weights_bytes": 1777232896,
+    "memory_footprint_bytes": 1777233152,
+    "dtype": "float16",
+    "quant": "int8",
+    "n_params": 1543714304,
+    "weights_bytes_formula": 1543714304.0,
+    "prompt_tokens": 13,
+    "peak_gpu_memory_bytes": 1810639360,
+    "repeats": 5,
+    "ttft_s": 0.16107929300000023,
+    "tpot_s": 0.14623825285714465,
+    "tokens_per_s": 6.831289974420636,
+    "decode_tokens_per_s": 6.838156094335093,
+    "n_tokens": 64,
+    "raw": {
+      "ttft_s": [
+        0.1556452199999967,
+        0.15974335100003145,
+        0.16107929300000023,
+        0.22067694399999027,
+        0.16301496500000212
+      ],
+      "tpot_s": [
+        0.14623825285714465,
+        0.14803315915873233,
+        0.145552666206349,
+        0.1387559779523803,
+        0.14754553836507694
+      ],
+      "tokens_per_s": [
+        6.831289974420636,
+        6.746903956307593,
+        6.858933089631336,
+        7.141021234914015,
+        6.766483661315303
+      ]
+    },
+    "perplexity": 15.16090324522626,
+    "quality": {
+      "n_factual": 50,
+      "n_extraction": 20,
+      "factual_exact_match": 0.82,
+      "factual_contains_match": 0.92,
+      "json_valid_rate": 1.0,
+      "json_exact_match": 0.9,
+      "records": [
+        {
+          "id": "fact-01",
+          "output": "Paris",
+          "exact": true,
+          "contains": true
+        },
+        {
+          "id": "fact-02",
+          "output": "Tokyo",
+          "exact": true,
+          "contains": true
+        },
+        {
+          "id": "fact-03",
+          "output": "Canberra",
+          "exact": true,
+          "contains": true
+        },
+        {
+          "id": "fact-04",
+          "output": "Ottawa",
+          "exact": true,
+          "contains": true
+        },
+        {
+          "id": "fact-05",
+          "output": "Bras\u00edlia",
+          "exact": true,
+          "contains": true
+        },
+        {
+          "id": "fact-06",
+          "output": "Au",
+          "exact": true,
+          "contains": true
+        },
+        {
+          "id": "fact-07",
+          "output": "Na",
+          "exact": true,
+          "contains": true
+        },
+        {
+          "id": "fact-08",
+          "output": "H2O",
+          "exact": true,
+          "contains": true
+        },
+        {
+          "id": "fact-09",
+          "output": "Mercury",
+          "exact": true,
+          "contains": true
+        },
+        {
+          "id": "fact-10",
+          "output": "Saturn",
+          "exact": false,
+          "contains": false
+        },
+        {
+          "id": "fact-11",
+          "output": "366 days",
+          "exact": false,
+          "contains": true
+        },
+        {
+          "id": "fact-12",
+          "output": "6",
+          "exact": true,
+          "contains": true
+        },
+        {
+          "id": "fact-13",
+          "output": "12",
+          "exact": true,
+          "contains": true
+        },
+        {
+          "id": "fact-14",
+          "output": "56",
+          "exact": true,
+          "contains": true
+        },
+        {
+          "id": "fact-15",
+          "output": "William Shakespeare",
+          "exact": true,
+          "contains": true
+        },
+        {
+          "id": "fact-16",
+          "output": "Leonardo da Vinci",
+          "exact": true,
+          "contains": true
+        },
+        {
+          "id": "fact-17",
+          "output": "Albert Einstein",
+          "exact": true,
+          "contains": true
+        },
+        {
+          "id": "fact-18",
+          "output": "Nile",
+          "exact": true,
+          "contains": true
+        },
+        {
+          "id": "fact-19",
+          "output": "The largest ocean on Earth is the Pacific Ocean.",
+          "exact": false,
+          "contains": true
+        },
+        {
+          "id": "fact-20",
+          "output": "Mount Everest",
+          "exact": true,
+          "contains": true
+        },
+        {
+          "id": "fact-21",
+          "output": "Carbon dioxide",
+          "exact": true,
+          "contains": true
+        },
+        {
+          "id": "fact-22",
+          "output": "diamond",
+          "exact": true,
+          "contains": true
+        },
+        {
+          "id": "fact-23",
+          "output": "100\u00b0C",
+          "exact": false,
+          "contains": false
+        },
+        {
+          "id": "fact-24",
+          "output": "32\u00b0F",
+          "exact": false,
+          "contains": false
+        },
+        {
+          "id": "fact-25",
+          "output": "7",
+          "exact": true,
+          "contains": true
+        },
+        {
+          "id": "fact-26",
+          "output": "Japanese Yen (JPY)",
+          "exact": false,
+          "contains": true
+        },
+        {
+          "id": "fact-27",
+          "output": "Pound Sterling",
+          "exact": true,
+          "contains": true
+        },
+        {
+          "id": "fact-28",
+          "output": "Portuguese",
+          "exact": true,
+          "contains": true
+        },
+        {
+          "id": "fact-29",
+          "output": "Neil Armstrong",
+          "exact": true,
+          "contains": true
+        },
+        {
+          "id": "fact-30",
+          "output": "1945",
+          "exact": true,
+          "contains": true
+        },
+        {
+          "id": "fact-31",
+          "output": "George Washington",
+          "exact": true,
+          "contains": true
+        },
+        {
+          "id": "fact-32",
+          "output": "1989",
+          "exact": true,
+          "contains": true
+        },
+        {
+          "id": "fact-33",
+          "output": "Python",
+          "exact": true,
+          "contains": true
+        },
+        {
+          "id": "fact-34",
+          "output": "Central Processing Unit",
+          "exact": true,
+          "contains": true
+        },
+        {
+          "id": "fact-35",
+          "output": "Hypertext Markup Language",
+          "exact": true,
+          "contains": true
+        },
+        {
+          "id": "fact-36",
+          "output": "101",
+          "exact": true,
+          "contains": true
+        },
+        {
+          "id": "fact-37",
+          "output": "Random Access Memory",
+          "exact": true,
+          "contains": true
+        },
+        {
+          "id": "fact-38",
+          "output": "Jane Austen",
+          "exact": true,
+          "contains": true
+        },
+        {
+          "id": "fact-39",
+          "output": "2",
+          "exact": true,
+          "contains": true
+        },
+        {
+          "id": "fact-40",
+          "output": "206 bones",
+          "exact": false,
+          "contains": true
+        },
+        {
+          "id": "fact-41",
+          "output": "Mitochondria",
+          "exact": true,
+          "contains": true
+        },
+        {
+          "id": "fact-42",
+          "output": "Hydrogen",
+          "exact": true,
+          "contains": true
+        },
+        {
+          "id": "fact-43",
+          "output": "Sun",
+          "exact": true,
+          "contains": true
+        },
+        {
+          "id": "fact-44",
+          "output": "Cairo",
+          "exact": true,
+          "contains": true
+        },
+        {
+          "id": "fact-45",
+          "output": "Berlin",
+          "exact": true,
+          "contains": true
+        },
+        {
+          "id": "fact-46",
+          "output": "Rome",
+          "exact": true,
+          "contains": true
+        },
+        {
+          "id": "fact-47",
+          "output": "Russia",
+          "exact": true,
+          "contains": true
+        },
+        {
+          "id": "fact-48",
+          "output": "Newtons",
+          "exact": false,
+          "contains": false
+        },
+        {
+          "id": "fact-49",
+          "output": "60 minutes.",
+          "exact": false,
+          "contains": true
+        },
+        {
+          "id": "fact-50",
+          "output": "Mars",
+          "exact": true,
+          "contains": true
+        },
+        {
+          "id": "ext-01",
+          "output": "```json\n{\n  \"name\": \"Alice Johnson\",\n  \"age\": 34,\n  \"city\": \"Seattle\"\n}\n```",
+          "json_valid": true,
+          "json_match": true
+        },
+        {
+          "id": "ext-02",
+          "output": "```json\n{\n  \"name\": \"Rahul Mehta\",\n  \"age\": 29,\n  \"city\": \"Mumbai\"\n}\n```",
+          "json_valid": true,
+          "json_match": true
+        },
+        {
+          "id": "ext-03",
+          "output": "```json\n{\n  \"name\": \"Maria Garcia\",\n  \"age\": 41,\n  \"city\": \"Madrid\"\n}\n```",
+          "json_valid": true,
+          "json_match": true
+        },
+        {
+          "id": "ext-04",
+          "output": "```json\n{\n  \"name\": \"Chen Wei\",\n  \"age\": 52,\n  \"city\": \"Singapore\"\n}\n```",
+          "json_valid": true,
+          "json_match": true
+        },
+        {
+          "id": "ext-05",
+          "output": "```json\n{\n  \"name\": \"Sophie Martin\",\n  \"age\": 23,\n  \"city\": \"Paris\"\n}\n```",
+          "json_valid": true,
+          "json_match": true
+        },
+        {
+          "id": "ext-06",
+          "output": "```json\n{\n  \"item\": \"laptops\",\n  \"quantity\": 3\n}\n```",
+          "json_valid": true,
+          "json_match": true
+        },
+        {
+          "id": "ext-07",
+          "output": "```json\n{\n  \"item\": \"notebooks\",\n  \"quantity\": 12\n}\n```",
+          "json_valid": true,
+          "json_match": true
+        },
+        {
+          "id": "ext-08",
+          "output": "```json\n{\n  \"item\": \"chairs\",\n  \"quantity\": 40\n}\n```",
+          "json_valid": true,
+          "json_match": true
+        },
+        {
+          "id": "ext-09",
+          "output": "```json\n{\n  \"item\": \"keyboards\",\n  \"quantity\": 2\n}\n```",
+          "json_valid": true,
+          "json_match": true
+        },
+        {
+          "id": "ext-10",
+          "output": "```json\n{\n  \"item\": \"mugs\",\n  \"quantity\": 75\n}\n```",
+          "json_valid": true,
+          "json_match": true
+        },
+        {
+          "id": "ext-11",
+          "output": "```json\n{\n  \"title\": \"Dune\",\n  \"author\": \"Frank Herbert\",\n  \"year\": 1965\n}\n```",
+          "json_valid": true,
+          "json_match": true
+        },
+        {
+          "id": "ext-12",
+          "output": "```json\n{\n  \"title\": \"Emma\",\n  \"author\": \"Jane Austen\",\n  \"year\": 1815\n}\n```",
+          "json_valid": true,
+          "json_match": true
+        },
+        {
+          "id": "ext-13",
+          "output": "{\n  \"title\": \"'1984'\",\n  \"author\": \"George Orwell\",\n  \"year\": \"1949\"\n}",
+          "json_valid": true,
+          "json_match": false
+        },
+        {
+          "id": "ext-14",
+          "output": "```json\n{\n  \"title\": \"Hamlet\",\n  \"author\": \"William Shakespeare\",\n  \"year\": \"1600\"\n}\n```",
+          "json_valid": true,
+          "json_match": false
+        },
+        {
+          "id": "ext-15",
+          "output": "```json\n{\n  \"title\": \"Frankenstein\",\n  \"author\": \"Mary Shelley\",\n  \"year\": 1818\n}\n```",
+          "json_valid": true,
+          "json_match": true
+        },
+        {
+          "id": "ext-16",
+          "output": "```json\n{\n  \"city\": \"Berlin\",\n  \"date\": \"2025-06-12\"\n}\n```",
+          "json_valid": true,
+          "json_match": true
+        },
+        {
+          "id": "ext-17",
+          "output": "{\n  \"city\": \"Toronto\",\n  \"date\": \"2024-11-03\"\n}",
+          "json_valid": true,
+          "json_match": true
+        },
+        {
+          "id": "ext-18",
+          "output": "```json\n{\n  \"city\": \"Lisbon\",\n  \"date\": \"2025-08-21\"\n}\n```",
+          "json_valid": true,
+          "json_match": true
+        },
+        {
+          "id": "ext-19",
+          "output": "```json\n{\n  \"city\": \"Nairobi\",\n  \"date\": \"2026-02-14\"\n}\n```",
+          "json_valid": true,
+          "json_match": true
+        },
+        {
+          "id": "ext-20",
+          "output": "```json\n{\n  \"city\": \"Sydney\",\n  \"date\": \"2025-03-30\"\n}\n```",
+          "json_valid": true,
+          "json_match": true
+        }
+      ]
+    }
+  }
+}

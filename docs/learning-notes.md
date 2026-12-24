@@ -236,9 +236,48 @@ quality loss. If nothing is below the chord there is no knee and the report says
 | Knee finder | `analysis/knee.py` |
 | Plotly charts (HTML, PNG if kaleido works) | `analysis/charts.py` |
 
-Verified locally on CPU: measured cache bytes equal the formula exactly (unit test on a tiny model
+Verified on CPU: measured cache bytes equal the formula exactly (unit test on a tiny model
 and a sanity run on Qwen2.5-0.5B, a GQA model); no-cache decoding produces the same tokens as cached.
-NOT verified locally (needs a CUDA GPU): bitsandbytes loading, peak GPU memory, all GPU timings.
+
+### Measured results (Colab T4, 2026-12-24)
+
+Qwen2.5-1.5B-Instruct, FP16 compute, one run per config, warmup 2 + 5 repeats, median.
+Raw rows and charts: `docs/measured/colab-t4-2026-12-24/`. Environment recorded in each row:
+Tesla T4, torch 2.14.1+cu130, transformers 4.55.3, bitsandbytes 0.51.0 (pinned in `pyproject.toml`).
+
+| config | peak mem GiB | weights GiB (measured / formula) | perplexity | factual acc (n=50) | JSON valid (n=20) | TTFT s | tok/s |
+|---|---|---|---|---|---|---|---|
+| float16 | 2.887 | 2.875 / 2.875 | 15.181 | 0.92 | 1.00 | 0.030 | 33.54 |
+| int8 | 1.686 | 1.655 / 1.438 | 15.161 | 0.92 | 1.00 | 0.161 | 6.83 |
+| nf4 | 1.143 | 1.045 / 0.719 | 16.384 | 0.94 | 1.00 | 0.043 | 22.82 |
+
+What this shows, and what it does not:
+- INT8 cut peak memory by 41.6% with no change in perplexity or accuracy, but tokens/sec fell by 79.6%.
+  I have not investigated why, so I do not claim a cause.
+- NF4 cut peak memory by 60.4%; perplexity rose 7.9%. Its accuracy of 0.94 vs 0.92 is one question
+  out of 50, so it is noise, not an improvement. Tokens/sec fell by 32.0%.
+- The "knee" the tool marks is INT8, but with three points that is weak evidence.
+- The measured-vs-formula gap is explained by the embedding layer staying FP16: using vocab 151936
+  and hidden size 1536 (my recollection of the model config, not read from the run), the formula plus the
+  extra FP16 embedding bytes gives 1121.9 MB for NF4 vs 1122.1 MB measured (0.02% apart).
+- Single run per config on one T4: no spread is measured across sessions, and the eval set is small.
+
+KV cache (same model, greedy, 128 new tokens; 28 layers, 2 KV heads, head_dim 128):
+
+| context | KV measured MiB | KV formula MiB | KV if no GQA (formula) MiB | TTFT s | TPOT ms |
+|---|---|---|---|---|---|
+| 512 | 14.41 | 14.41 | 86.46 | 0.0716 | 28.72 |
+| 1024 | 28.41 | 28.41 | 170.46 | 0.1613 | 41.33 |
+| 2048 | 56.41 | 56.41 | 338.46 | 0.3305 | 30.36 |
+| 4096 | 112.41 | 112.41 | 674.46 | 0.7154 | 29.53 |
+
+- Measured cache size equals the formula at every length.
+- Without the cache, decode steps slowed 1.17x from start to end (39.07 to 45.63 ms) vs 1.01x with it;
+  total decode of 128 tokens took 5.252 s vs 3.832 s. Greedy outputs were identical. The effect is modest
+  because the sequences are short.
+- TPOT at context 1024 (41.33 ms) is an outlier against about 29 ms elsewhere; probably noise, not checked.
+
+Not run: the GPTQ config. Not implemented: GGUF/llama.cpp.
 
 ### Commands (GPU)
 
@@ -262,7 +301,8 @@ python -m inferscope plot kv-cache --results <kv.json> --out charts
 2. **Quantization saves memory; does it make inference faster?**
    Not automatically. Decode is memory-bandwidth bound, so smaller weights can help, but
    bitsandbytes dequantizes on the fly (and INT8 handles outliers separately), which adds compute.
-   Speed has to be measured; I record tokens/sec for every config.
+   Speed has to be measured; I record tokens/sec for every config. In my T4 run both were slower
+   than FP16 (INT8 6.83 vs 33.54 tok/s, NF4 22.82), so here quantization bought memory, not speed.
 
 3. **Derive the KV cache size and explain GQA.**
    Two tensors (K and V) per layer, each with `kv_heads x head_dim` values per token:
