@@ -367,8 +367,61 @@ internal method, so it is tied to this pinned version.
 
 Verified locally on CPU (tiny random GPT-2 models only): a draft identical to the target is accepted 100%
 and yields k+1 tokens per round; a different random draft still gives identical output; the hook restores
-the original method. NOT verified: any real-model run. My CPU attempt with two Qwen2.5-0.5B copies ran out
-of memory on this machine (3 GB free), so the first real measurement is the Colab run.
+the original method.
+
+### Measured results (Colab T4, 2026-12-25)
+
+Draft Qwen2.5-0.5B-Instruct (FP16, 0.92 GiB) with target Qwen2.5-1.5B-Instruct (2.88 GiB) and
+Qwen2.5-3B-Instruct (5.75 GiB), FP16, greedy, up to 96 new tokens, 8 prompts per type from the eval set,
+3 timed repeats per prompt (median). Raw rows and charts: `docs/measured/colab-t4-speculative-2026-12-25/`.
+Speed-up = target-alone time / assisted time (below 1.00x means assisted was slower).
+
+Target 1.5B:
+
+| prompt type | k | speed-up | acceptance | tokens / target pass | identical output |
+|---|---|---|---|---|---|
+| factual | 2 / 4 / 8 | 0.74x / 0.75x / 0.73x | 57% | 2.00 / 2.67 / 2.67 | 100% |
+| extraction | 2 | 0.89x | 95.4% | 2.85 | 100% |
+| extraction | 4 | 1.00x | 96.2% | 4.59 | 100% |
+| extraction | 8 | 1.05x | 96.1% | 7.76 | 100% |
+| open | 2 | 0.70x | 65.5% | 2.29 | 100% |
+| open | 4 | 0.60x | 50.0% | 2.92 | 100% |
+| open | 8 | 0.42x | 32.8% | 3.44 | 100% |
+
+Target 3B:
+
+| prompt type | k | speed-up | acceptance | tokens / target pass | identical output |
+|---|---|---|---|---|---|
+| factual | 2 / 4 / 8 | 0.82x / 0.80x / 0.77x | 54.5% / 50.0% / 50.0% | 2.00 / 2.40 / 2.40 | 100% |
+| extraction | 2 | 0.92x | 82.4% | 2.62 | 100% |
+| extraction | 4 | 0.98x | 77.6% | 3.93 | 100% |
+| extraction | 8 | 0.94x | 67.7% | 6.03 | 100% |
+| open | 2 | 0.72x | 54.7% | 2.08 | 75% |
+| open | 4 | 0.60x | 38.2% | 2.49 | 88% |
+| open | 8 | 0.42x | 24.1% | 2.84 | 75% |
+
+What this shows, and what it does not:
+- **Speculative decoding did not speed anything up here.** Of 18 cells only one is above 1.0x (1.5B,
+  extraction, k=8: 1.05x; per-prompt median 1.04x), which I would call break-even. Everything else is
+  slower, down to 0.42x for open-ended text with k=8.
+- **Acceptance depends strongly on prompt type.** Extraction (JSON) is accepted ~96% by the 1.5B target;
+  open-ended text 33-66% and it falls as k grows. More guesses per round do not help when guesses are wrong.
+- **Many accepted tokens per pass did not become speed.** At 96% acceptance and k=8 the 1.5B target got
+  7.76 tokens per target pass, yet only 1.05x. So the draft passes cost almost as much as the savings.
+- **Likely reason (my inference from these numbers, not tested):** at batch size 1 on this T4 setup decoding
+  looks limited by per-step overhead rather than by reading weights. The 3B model has twice the weights of the
+  1.5B but only decodes ~25% slower (25.2 vs 30.3 tok/s on factual), and the 0.5B draft has 24 layers against
+  the 1.5B's 28, so a draft step is nearly as expensive as a target step. Speculative decoding needs a draft
+  that is MUCH cheaper than the target. A profile or a 7B+ target would be needed to confirm this.
+- **Identical output was 100% for the 1.5B target but not for the 3B on open-ended text** (75-88% of
+  prompts, i.e. 1-2 of 8 prompts differed). With greedy decoding the result is mathematically identical, so
+  I believe this is FP16 rounding: the batched verification pass can pick a different token on a near-tie
+  than a one-token pass would. I have not confirmed that cause. It shows the guarantee holds in exact
+  arithmetic, not bit-for-bit in FP16.
+- **Factual prompts are nearly meaningless for speed.** Their answers are about 3 tokens (24 tokens over
+  8 prompts), so the time is mostly prefill; read those rows as acceptance data only.
+- Limits: one session, one GPU, 8 prompts per type, all 96-token open outputs hit the length cap, and
+  HF's assisted generation (not a tuned implementation) was used.
 
 ### Commands (GPU)
 
@@ -381,21 +434,23 @@ python -m inferscope plot speculative --results <spec run>.json --out charts
 ### Interview questions
 
 1. **Why can you get several tokens for roughly the price of one?**
-   Decoding one token at batch 1 is memory-bandwidth bound: the cost is streaming the weights. Checking k
-   extra positions in the same pass reuses those weights, so the extra compute is small. The draft's
-   guesses turn k sequential target passes into one.
+   The textbook reason: decoding one token at batch 1 is memory-bandwidth bound, so checking k extra
+   positions in the same pass reuses the weight reads and costs little extra. That is the theory. In my
+   T4 measurements the gain did NOT materialise (best 1.05x), and the data suggest per-step overhead, not
+   bandwidth, dominated, so the draft was nearly as costly as the target.
 
 2. **Why is the output identical to the target alone?**
    Under greedy decoding a drafted token is kept only if it equals the target's own argmax at that
    position, and the target supplies the next token after the last match. The result is the target's
    greedy sequence by construction; draft quality only changes speed. (Tiny numeric differences between
-   a batched and a one-token pass can in principle flip a near-tie, which is why the experiment records
-   the fraction of identical outputs instead of assuming 100%.)
+   a batched and a one-token pass can flip a near-tie. In my FP16 3B run 1-2 of 8 open-ended prompts did
+   differ, so the experiment records the identical fraction instead of assuming 100%.)
 
 3. **What determines whether you get a speed-up?**
    The acceptance rate, the number of drafted tokens k, and the draft's cost relative to the target. If
    the draft is accurate and much cheaper you gain; if acceptance is low you pay for draft passes and
-   still do roughly one target pass per token, so you can end up slower than the target alone.
+   still do roughly one target pass per token, so you can end up slower than the target alone. My own
+   results were exactly that: slower in 17 of 18 cells.
 
 4. **Why measure acceptance by prompt type?**
    Acceptance is a property of how predictable the text is to the small model. Structured or copyable

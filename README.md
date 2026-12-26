@@ -3,7 +3,7 @@
 A lab for measuring how decoding settings and inference optimisations change an LLM's
 speed, memory and output quality.
 
-> **Status: Phase 3 measured on a Colab T4; Phase 4 (speculative decoding) code done, GPU run pending.** Every number in this
+> **Status: Phase 3 measured on a Colab T4; Phase 4 (speculative decoding) measured on a T4 (no speed-up).** Every number in this
 > README comes from a real run; the raw rows are in `docs/measured/`. Sampling has no GPU results yet.
 
 ## Quick start (CPU, tiny model)
@@ -87,5 +87,21 @@ python -m inferscope run --config configs/spec_qwen15b_draft05b.yaml
 python -m inferscope plot speculative --results <spec run>.json --out charts
 ```
 
-Status: code and CPU tests (tiny random models) done. No real-model speculative results exist yet, so
-none are shown here.
+### Measured on a Colab T4 (2026-12-25)
+
+Draft Qwen2.5-0.5B-Instruct, FP16, greedy, up to 96 new tokens, 8 prompts per type. Rows:
+`docs/measured/colab-t4-speculative-2026-12-25/results/`. Speed-up below 1.00x means slower.
+
+| target | prompt type | k | speed-up | acceptance |
+|---|---|---|---|---|
+| 1.5B | extraction | 8 | 1.05x | 96.1% |
+| 1.5B | extraction | 4 | 1.00x | 96.2% |
+| 1.5B | open | 8 | 0.42x | 32.8% |
+| 3B | extraction | 4 | 0.98x | 77.6% |
+| 3B | open | 8 | 0.42x | 24.1% |
+
+**Speculative decoding did not help in this setup:** 17 of 18 cells were slower than the target alone and
+the best was break-even (1.05x). Acceptance varied a lot by prompt type (extraction high, open-ended low).
+Greedy output was identical for the 1.5B target in every case but differed on 1-2 of 8 open-ended prompts
+for the 3B target (FP16 rounding is my suspected cause, not confirmed). The full table, the likely
+explanation (my inference, untested) and caveats are in `docs/learning-notes.md` (Phase 4).
