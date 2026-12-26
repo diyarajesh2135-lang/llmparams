@@ -23,16 +23,9 @@ import torch
 
 from inferscope.config import ModelCfg, SpecCfg
 from inferscope.evaluate import format_prompt, load_eval_set
-from inferscope.generation import encode_prompt
+from inferscope.generation import GREEDY, encode_prompt
 from inferscope.loaders import load_model, param_bytes
 from inferscope.metrics.timing import sync
-
-# Overrides so both modes decode plain greedy. Qwen's generation_config ships a repetition
-# penalty and sampling defaults; without this we would compare two differently-configured runs.
-GREEDY = {
-    "do_sample": False, "temperature": None, "top_p": None, "top_k": None,
-    "repetition_penalty": 1.0,
-}
 
 
 @contextmanager

@@ -3,7 +3,7 @@
 A lab for measuring how decoding settings and inference optimisations change an LLM's
 speed, memory and output quality.
 
-> **Status: Phase 3 measured on a Colab T4; Phase 4 (speculative decoding) measured on a T4 (no speed-up).** Every number in this
+> **Status: Phase 3 measured on a Colab T4; Phase 4 (speculative decoding) measured on a T4 (no speed-up); Phase 5 (batching + server) code done, GPU runs pending.** Every number in this
 > README comes from a real run; the raw rows are in `docs/measured/`. Sampling has no GPU results yet.
 
 ## Quick start (CPU, tiny model)
@@ -105,3 +105,21 @@ the best was break-even (1.05x). Acceptance varied a lot by prompt type (extract
 Greedy output was identical for the 1.5B target in every case but differed on 1-2 of 8 open-ended prompts
 for the 3B target (FP16 rounding is my suspected cause, not confirmed). The full table, the likely
 explanation (my inference, untested) and caveats are in `docs/learning-notes.md` (Phase 4).
+
+## Batching and serving (Module 5)
+
+Two parts. (1) A batching benchmark: N concurrent requests (1, 4, 8, 16) as one batch with HF `generate()`
+(static batching) and with vLLM (continuous batching), same prompts and token counts, reporting tokens/s,
+batch latency and TTFT. (2) An HTTP server with streaming, `/health` and Prometheus `/metrics`.
+
+```powershell
+python -m inferscope serve --model Qwen/Qwen2.5-0.5B-Instruct --chat-template --port 8000
+python -m inferscope run --config configs/batching_hf_qwen15b.yaml    # notebooks/04 (Colab T4)
+python -m inferscope run --config configs/batching_vllm_qwen15b.yaml  # notebooks/05 (separate runtime)
+python -m inferscope plot batching --results <hf>.json <vllm>.json --out charts
+```
+
+Status: code and CPU tests done; the server was exercised for real on a tiny model. **No batching
+results exist yet** (no GPU run), **vLLM has never been run here** (its calls are unverified), and the
+**Dockerfile has never been built** (no Docker on the dev machine). The server serves one request at a
+time; it does not batch.

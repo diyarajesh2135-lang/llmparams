@@ -106,6 +106,22 @@ class SpecCfg:
 
 
 @dataclass
+class BatchingCfg:
+    """Module 5 experiment: N concurrent requests served as one batch (HF static or vLLM)."""
+
+    engine: str = "hf"  # hf (static batching via generate) | vllm (continuous batching)
+    concurrency: list[int] = field(default_factory=lambda: [1, 4, 8, 16])
+    max_new_tokens: int = 64  # EVERY request generates exactly this many tokens (EOS ignored)
+    warmup: int = 1
+    repeats: int = 3
+    use_chat_template: bool = True
+    eval_path: str = "data/eval_set.jsonl"
+    # vLLM only: share of GPU memory it may reserve up front, and its max context length.
+    gpu_memory_utilization: float = 0.85
+    max_model_len: int = 1024
+
+
+@dataclass
 class RunCfg:
     name: str
     model: ModelCfg
@@ -115,6 +131,7 @@ class RunCfg:
     sampling: Optional[SamplingExpCfg] = None
     kv_cache: Optional[KvCacheCfg] = None
     speculative: Optional[SpecCfg] = None
+    batching: Optional[BatchingCfg] = None
 
 
 def _build(cls: type, data: dict[str, Any], where: str):
@@ -134,7 +151,7 @@ def config_from_dict(d: dict[str, Any]) -> RunCfg:
     if not isinstance(d, dict):
         raise ConfigError("Config root must be a mapping")
     allowed = {"name", "model", "bench", "eval", "experiment", "sampling", "kv_cache",
-               "speculative"}
+               "speculative", "batching"}
     unknown = set(d) - allowed
     if unknown:
         raise ConfigError(
@@ -155,6 +172,7 @@ def config_from_dict(d: dict[str, Any]) -> RunCfg:
         speculative=(
             _build(SpecCfg, d["speculative"], "speculative") if "speculative" in d else None
         ),
+        batching=_build(BatchingCfg, d["batching"], "batching") if "batching" in d else None,
     )
     _validate(cfg)
     return cfg
@@ -198,10 +216,22 @@ def _validate(cfg: RunCfg) -> None:
         raise ConfigError("bench.repeats must be >= 1 and bench.warmup >= 0")
     if cfg.bench.max_new_tokens < 1 or cfg.eval.max_new_tokens < 1:
         raise ConfigError("max_new_tokens must be >= 1")
-    if cfg.experiment not in {"baseline", "sampling", "kv_cache", "speculative"}:
+    if cfg.experiment not in {"baseline", "sampling", "kv_cache", "speculative", "batching"}:
         raise ConfigError(
-            "experiment must be 'baseline', 'sampling', 'kv_cache' or 'speculative'"
+            "experiment must be 'baseline', 'sampling', 'kv_cache', 'speculative' or 'batching'"
         )
+    if cfg.experiment == "batching":
+        b = cfg.batching
+        if b is None:
+            raise ConfigError("experiment 'batching' needs a 'batching' section")
+        if b.engine not in {"hf", "vllm"}:
+            raise ConfigError("batching.engine must be 'hf' or 'vllm'")
+        if not b.concurrency or any(n < 1 for n in b.concurrency):
+            raise ConfigError("batching.concurrency must be positive integers")
+        if b.max_new_tokens < 2 or b.repeats < 1 or b.warmup < 0:
+            raise ConfigError("batching: max_new_tokens >= 2, repeats >= 1, warmup >= 0")
+        if not 0.1 <= b.gpu_memory_utilization <= 0.99:
+            raise ConfigError("batching.gpu_memory_utilization must be between 0.1 and 0.99")
     if cfg.experiment == "speculative":
         sp = cfg.speculative
         if sp is None:

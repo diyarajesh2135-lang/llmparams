@@ -1,0 +1,16 @@
+# Module 5: vLLM continuous batching, same model/prompts/lengths as batching_hf_qwen15b.yaml.
+# UNTESTED: vLLM has not been run in this project yet (see modules/batching_vllm.py).
+name: batching_vllm_qwen2.5-1.5b-instruct
+experiment: batching
+model:
+  name: Qwen/Qwen2.5-1.5B-Instruct
+  dtype: float16
+batching:
+  engine: vllm
+  concurrency: [1, 4, 8, 16]
+  max_new_tokens: 64
+  warmup: 1
+  repeats: 3
+  use_chat_template: true
+  gpu_memory_utilization: 0.85
+  max_model_len: 1024

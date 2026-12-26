@@ -461,3 +461,93 @@ python -m inferscope plot speculative --results <spec run>.json --out charts
    It must share the target's tokenizer/vocabulary (HF also supports different tokenizers, but I check
    equality), fit in memory next to the target, and be fast enough that drafting k tokens costs much less
    than one target pass. Extra memory for the draft is the price; I record the draft's weight size.
+
+## Phase 5: Batching and serving
+
+### Concepts
+
+**Batching.** At batch size 1 a GPU spends most of each decode step reading the model weights. If N
+requests are decoded together, those weights are read once for all N, so total tokens per second can rise
+a lot while each request gets its tokens at about the same rate. The cost is memory (N KV caches) and, for
+the slowest request, latency.
+
+**Static batching (HF `generate`).** The N prompts are padded to the same length and decoded in
+lock-step; the batch ends when the longest request ends, so short requests wait and their slots sit idle.
+Prompts are padded on the LEFT: a decoder-only model continues from the last position, so padding on the
+right would make it generate after pad tokens. The attention mask hides the pads.
+
+**Continuous batching (vLLM).** The scheduler works step by step: when a request finishes its slot is
+reused immediately by a waiting request. vLLM also stores the KV cache in fixed-size blocks
+("PagedAttention") instead of one big contiguous buffer per request, which cuts memory waste from
+fragmentation. These are the designs as I understand them from the vLLM project; I have not measured them
+here.
+
+**What my experiment does and does not show.** Every request generates exactly the same number of tokens
+and all arrive together, so both engines are measured doing identical work. That shows how throughput and
+latency scale with batch size. It does NOT show continuous batching's main advantage (mixed-length
+traffic), and the result row says so.
+
+**Serving.** The server streams tokens as Server-Sent Events (`data: {...}` lines) so a client sees text as
+it is produced; time to first token is what a user feels. `/health` tells an orchestrator the process is
+up. `/metrics` exposes Prometheus counters, a gauge and histograms (requests by outcome, tokens, requests in
+flight, TTFT and request latency) that a monitoring system scrapes. My server has NO batching: a lock lets
+one request use the model at a time and the rest queue, so latency grows with load. It is a correct and
+observable baseline, not a high-throughput server.
+
+### How the code implements it
+
+| Idea | Where |
+|---|---|
+| Static batch (left padding, forced equal length, TTFT via 1-token run) | `modules/batching.py` |
+| Same measurement through vLLM (untested) | `modules/batching_vllm.py` |
+| Engine-by-engine comparison table and chart | `render_comparison`, `analysis/charts.py` (`batching_fig`) |
+| Token-by-token generator for streaming | `generation.py` (`iter_decode`) |
+| Half-character-safe streaming of text | `serving/engine.py` |
+| Endpoints, validation, SSE framing | `serving/app.py` |
+| Prometheus metrics (own registry per app) | `serving/metrics.py` |
+| Container | `Dockerfile` (never built) |
+
+Verified locally on CPU: batched greedy output equals one-at-a-time output (tiny GPT-2, real tokenizer);
+`iter_decode` yields exactly the tokens of `decode_ids`; streamed text equals the text of all tokens; the
+real server answered `/health`, JSON and streaming `/generate`, rejected bad input with 422, and its
+counters matched what was sent (6 requests, 131 tokens); four simultaneous requests completed one after
+another (0.43, 0.58, 0.70, 0.82 s on a tiny random model, which only shows the queueing). NOT verified:
+any real-model batching result, anything on a GPU, vLLM in any form (its API calls are written from memory
+and may need fixing), the Dockerfile (Docker is not installed here), and a real-model server run.
+
+### Commands
+
+```powershell
+python -m inferscope run --config configs/batching_hf_qwen15b.yaml      # Colab T4
+python -m inferscope run --config configs/batching_vllm_qwen15b.yaml    # separate Colab runtime
+python -m inferscope plot batching --results <hf>.json <vllm>.json --out charts
+python -m inferscope serve --model Qwen/Qwen2.5-0.5B-Instruct --chat-template --port 8000
+curl -N -X POST localhost:8000/generate -H "Content-Type: application/json" -d '{"prompt":"Hi","max_new_tokens":32,"stream":true}'
+```
+
+### Interview questions
+
+1. **Why does batching raise throughput, and what does it cost?**
+   A decode step is dominated by streaming the weights, which is shared by every request in the batch, so
+   N requests cost far less than N times one. The costs are N KV caches in memory, padding waste in static
+   batching, and added latency for requests that have to wait for the batch.
+
+2. **Static vs continuous batching?**
+   Static: a fixed batch runs until its longest request finishes, so short ones idle. Continuous: the
+   scheduler refills a finished request's slot at the next step, keeping the GPU busy with mixed-length
+   traffic. (My benchmark uses equal-length requests, so it cannot show this gap, which I state in the row.)
+
+3. **Why pad on the left?**
+   The model predicts the next token from the last position of each row. Right-padding would put pad
+   tokens there. Left-padding keeps every row's real text at the end, and the attention mask stops the
+   model from attending to the pads. I test that batched greedy output equals one-at-a-time output.
+
+4. **What would you put on a dashboard from `/metrics`?**
+   Request rate and error ratio from `inferscope_requests_total{status}`, tokens/s from the token counter,
+   queue depth from the in-flight gauge, and TTFT/latency percentiles from the histograms (averages hide
+   tail latency). Cancelled streams are counted separately from errors.
+
+5. **Why does the server use a lock, and what is the next step?**
+   Concurrent forward passes on one model are not safe to interleave, so requests are served one at a
+   time; the queue shows up as growing TTFT. The next step is batching requests in the server (continuous
+   batching, as vLLM does) so concurrent users share each forward pass instead of waiting in line.

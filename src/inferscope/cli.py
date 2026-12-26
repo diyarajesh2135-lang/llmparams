@@ -6,6 +6,8 @@
     python -m inferscope plot quantization --results a.json b.json c.json --out charts
     python -m inferscope plot kv-cache --results results/<kv run>.json --out charts
     python -m inferscope plot speculative --results results/<spec run>.json --out charts
+    python -m inferscope plot batching --results <hf run>.json <vllm run>.json --out charts
+    python -m inferscope serve --model <hf repo id> --port 8000
 """
 
 from __future__ import annotations
@@ -35,6 +37,11 @@ def print_summary(row: dict) -> None:
         from inferscope.modules.kv_cache import render_summary
 
         print(render_summary(m["kv_cache"]))
+        return
+    if "batching" in m:
+        from inferscope.modules.batching import render_comparison
+
+        print(render_comparison([row]))
         return
     if "speculative" in m:
         from inferscope.modules.speculative import render_table as spec_table
@@ -95,6 +102,13 @@ def cmd_plot(args) -> int:
             fig = charts.quality_vs_memory_fig(result, metric)
             for path in charts.save_figure(fig, f"{out}/quality_vs_memory_{metric}"):
                 print(f"Wrote {path}")
+    elif args.kind == "batching":
+        from inferscope.modules.batching import collect, render_comparison
+
+        rows = _load_rows(args.results)
+        print(render_comparison(rows))
+        for path in charts.save_figure(charts.batching_fig(collect(rows)), f"{out}/batching"):
+            print(f"Wrote {path}")
     elif args.kind == "speculative":
         (row,) = _load_rows(args.results)
         spec = row["metrics"]["speculative"]
@@ -109,6 +123,24 @@ def cmd_plot(args) -> int:
         ):
             for path in charts.save_figure(fig, f"{out}/{name}"):
                 print(f"Wrote {path}")
+    return 0
+
+
+def cmd_serve(args) -> int:
+    import uvicorn
+
+    from inferscope.config import ModelCfg
+    from inferscope.loaders import load_model
+    from inferscope.serving.app import create_app
+    from inferscope.serving.engine import HFEngine
+
+    model, tokenizer, device = load_model(
+        ModelCfg(name=args.model, dtype=args.dtype, device=args.device)
+    )
+    engine = HFEngine(model, tokenizer, device, args.model, use_chat_template=args.chat_template)
+    app = create_app(engine, max_new_tokens_limit=args.max_new_tokens_limit)
+    print(f"Serving {args.model} on {device} at http://{args.host}:{args.port}")
+    uvicorn.run(app, host=args.host, port=args.port)
     return 0
 
 
@@ -151,10 +183,20 @@ def build_parser() -> argparse.ArgumentParser:
     rep.set_defaults(func=cmd_report)
 
     pl = sub.add_parser("plot", help="make charts from saved result rows")
-    pl.add_argument("kind", choices=["quantization", "kv-cache", "speculative"])
+    pl.add_argument("kind", choices=["quantization", "kv-cache", "speculative", "batching"])
     pl.add_argument("--results", nargs="+", required=True, help="result JSON file(s)")
     pl.add_argument("--out", default="charts", help="output folder")
     pl.set_defaults(func=cmd_plot)
+
+    sv = sub.add_parser("serve", help="HTTP server with streaming, /health and /metrics")
+    sv.add_argument("--model", required=True)
+    sv.add_argument("--host", default="127.0.0.1", help="use 0.0.0.0 to accept outside connections")
+    sv.add_argument("--port", type=int, default=8000)
+    sv.add_argument("--device", default="auto", choices=["auto", "cpu", "cuda"])
+    sv.add_argument("--dtype", default="auto", choices=["auto", "float16", "float32"])
+    sv.add_argument("--chat-template", action="store_true", help="for *-Instruct models")
+    sv.add_argument("--max-new-tokens-limit", type=int, default=256)
+    sv.set_defaults(func=cmd_serve)
 
     tr = sub.add_parser("trace", help="token probability viewer for one prompt")
     tr.add_argument("--model", required=True)

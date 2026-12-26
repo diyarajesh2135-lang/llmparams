@@ -17,6 +17,7 @@ from inferscope.loaders import load_model, param_bytes
 from inferscope.metrics.memory import track_peak_memory
 from inferscope.metrics.quality import perplexity
 from inferscope.metrics.timing import benchmark
+from inferscope.modules.batching import run_hf_batching
 from inferscope.modules.kv_cache import run_kv_cache_experiment
 from inferscope.modules.sampling_experiment import run_sampling_experiment
 from inferscope.modules.speculative import run_speculative_experiment
@@ -53,6 +54,16 @@ def run_experiment(cfg: RunCfg) -> dict:
     env = collect_env()
     timestamp = utc_timestamp()
 
+    if cfg.experiment == "batching" and cfg.batching.engine == "vllm":
+        # vLLM loads the model itself (and wants the whole GPU), so skip our HF load.
+        from inferscope.modules.batching_vllm import run_vllm_batching
+
+        return {
+            "name": cfg.name, "experiment": cfg.experiment, "timestamp": timestamp,
+            "device": "cuda", "config": dataclasses.asdict(cfg), "env": env,
+            "metrics": {"batching": run_vllm_batching(cfg.model.name, cfg.batching)},
+        }
+
     t = time.perf_counter()
     model, tokenizer, device = load_model(cfg.model)
     load_s = time.perf_counter() - t
@@ -81,6 +92,8 @@ def run_experiment(cfg: RunCfg) -> dict:
         metrics["kv_cache"] = run_kv_cache_experiment(
             model, tokenizer, device, hf_config, cfg.kv_cache
         )
+    elif cfg.experiment == "batching":
+        metrics["batching"] = run_hf_batching(model, tokenizer, device, cfg.batching)
     elif cfg.experiment == "speculative":
         metrics["speculative"] = run_speculative_experiment(
             model, tokenizer, device, cfg.speculative

@@ -1,0 +1,12 @@
+# Plumbing test for batching (random weights; numbers are meaningless).
+name: smoke_batching_tiny
+experiment: batching
+model:
+  name: hf-internal-testing/tiny-random-gpt2
+batching:
+  engine: hf
+  concurrency: [1, 2, 4]
+  max_new_tokens: 8
+  warmup: 1
+  repeats: 2
+  use_chat_template: false

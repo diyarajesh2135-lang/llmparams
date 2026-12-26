@@ -1,0 +1,14 @@
+# Module 5: HF static batching, Qwen2.5-1.5B-Instruct on a Colab T4 (FP16).
+name: batching_hf_qwen2.5-1.5b-instruct
+experiment: batching
+model:
+  name: Qwen/Qwen2.5-1.5B-Instruct
+  dtype: float16
+  device: auto
+batching:
+  engine: hf
+  concurrency: [1, 4, 8, 16]
+  max_new_tokens: 64
+  warmup: 1
+  repeats: 3
+  use_chat_template: true

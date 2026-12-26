@@ -117,6 +117,27 @@ def speculative_fig(result: dict):
     return fig
 
 
+def batching_fig(engines: dict[str, dict]):
+    """Throughput and batch latency vs concurrency, one line per engine."""
+    from plotly.subplots import make_subplots
+
+    go = _go()
+    fig = make_subplots(rows=1, cols=2, subplot_titles=("Throughput", "Batch latency"))
+    for name, e in sorted(engines.items()):
+        cells = [c for c in e["cells"] if "error" not in c]
+        xs = [c["concurrency"] for c in cells]
+        fig.add_trace(go.Scatter(x=xs, y=[c["tokens_per_s"] for c in cells],
+                                 mode="lines+markers", name=name, legendgroup=name), row=1, col=1)
+        fig.add_trace(go.Scatter(x=xs, y=[c["batch_latency_s"] for c in cells],
+                                 mode="lines+markers", name=name, legendgroup=name,
+                                 showlegend=False), row=1, col=2)
+    fig.update_xaxes(title_text="concurrent requests", type="log")
+    fig.update_yaxes(title_text="generated tokens / s", row=1, col=1)
+    fig.update_yaxes(title_text="seconds for the whole batch", row=1, col=2)
+    fig.update_layout(title="Batching: tokens/s and latency vs concurrency")
+    return fig
+
+
 def save_figure(fig, base: str | Path) -> list[Path]:
     """Write `<base>.html` (interactive). Also `<base>.png` if the kaleido package works."""
     base = Path(base)

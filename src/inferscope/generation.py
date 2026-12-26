@@ -12,12 +12,19 @@ from __future__ import annotations
 
 import inspect
 import time
-from typing import Callable
+from typing import Callable, Iterator
 
 import torch
 from transformers import DynamicCache
 
 from inferscope.metrics.timing import GenTiming, sync
+
+# Overrides so HF `generate()` does plain greedy decoding. Qwen's generation_config ships a
+# repetition penalty and sampling defaults; without this two runs may not be comparable.
+GREEDY = {
+    "do_sample": False, "temperature": None, "top_p": None, "top_k": None,
+    "repetition_penalty": 1.0,
+}
 
 
 def encode_prompt(tokenizer, text: str, use_chat_template: bool, device: str) -> torch.Tensor:
@@ -119,3 +126,25 @@ def decode_ids(
         new_ids.append(token)
 
     return new_ids, GenTiming(ttft_s=ttft, step_times_s=step_times)
+
+
+@torch.inference_mode()
+def iter_decode(
+    model, input_ids: torch.Tensor, max_new_tokens: int, eos_id: int | None = None
+) -> Iterator[int]:
+    """Greedy decode that YIELDS each token as soon as it is known (for streaming servers).
+
+    Same loop as `decode_ids` (prefill, then one cached step per token) minus the timing, so
+    a server can send each token to the client immediately instead of waiting for the end.
+    A test checks it produces exactly the tokens `decode_ids` does.
+    """
+    extra = _forward_kwargs(model)
+    past = DynamicCache()
+    out = model(input_ids=input_ids, past_key_values=past, use_cache=True, **extra)
+    for produced in range(1, max_new_tokens + 1):
+        token = int(out.logits[:, -1, :].argmax(dim=-1).item())
+        yield token
+        if token == eos_id or produced == max_new_tokens:
+            return
+        step_in = torch.tensor([[token]], device=input_ids.device)
+        out = model(input_ids=step_in, past_key_values=past, use_cache=True, **extra)

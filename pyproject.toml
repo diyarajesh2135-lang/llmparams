@@ -23,7 +23,14 @@ viz = ["plotly==7.2.0"]
 # bitsandbytes INT8/NF4 quantization: CUDA GPU only (Colab/Kaggle). Pinned to the latest
 # release at the time of writing; NOT yet verified against Colab's torch build.
 gpu = ["bitsandbytes==0.51.0"]
+# HTTP server (Module 5). httpx is only needed by the tests (FastAPI's TestClient).
+serve = [
+    "fastapi==0.168.5",
+    "uvicorn==0.58.0",
+    "prometheus-client==0.27.0",
+]
 dev = [
+    "httpx==0.29.0",
     "pytest==8.3.5",
     "ruff==0.11.2",
 ]
